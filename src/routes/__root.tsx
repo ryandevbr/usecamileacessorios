@@ -14,13 +14,16 @@ import {
   STORE_CONFIG,
   applyStoreTheme,
   buildRootThemeCss,
-  getNicheDisplayName,
+  getStoreMetaDescription,
+  getStoreOgImageUrl,
+  getStorePublicUrl,
 } from "@/config/store.config";
 
 import appCss from "../styles.css?url";
 
-const defaultMetaTitle = `${STORE_CONFIG.name} — ${getNicheDisplayName()}`;
-const defaultMetaDescription = STORE_CONFIG.hero.subtitle;
+const defaultMetaTitle = `${STORE_CONFIG.name} | Catálogo Oficial`;
+const defaultOgTitle = `${STORE_CONFIG.name} — Catálogo Oficial`;
+const defaultMetaDescription = getStoreMetaDescription();
 
 function NotFoundComponent() {
   return (
@@ -83,43 +86,51 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
-    meta: [
-      { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: defaultMetaTitle },
-      { name: "description", content: defaultMetaDescription },
-      { name: "color-scheme", content: "light only" },
-      { name: "robots", content: "noindex, nofollow" },
-      { property: "og:title", content: defaultMetaTitle },
-      { property: "og:description", content: defaultMetaDescription },
-      { property: "og:image", content: "/og-image.png" },
-      { property: "og:image:width", content: "1200" },
-      { property: "og:image:height", content: "630" },
-      { property: "og:image:type", content: "image/png" },
-      { property: "og:image:alt", content: defaultMetaTitle },
-      { property: "og:type", content: "website" },
-      { property: "og:locale", content: "pt_BR" },
-      { property: "og:site_name", content: STORE_CONFIG.name },
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: defaultMetaTitle },
-      { name: "twitter:description", content: defaultMetaDescription },
-      { name: "twitter:image", content: "/og-image.png" },
-    ],
-    links: [
-      {
-        rel: "stylesheet",
-        href: appCss,
-      },
-      { rel: "icon", href: "/favicon.png", type: "image/png" },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap",
-      },
-    ],
-  }),
+  head: () => {
+    const storeUrl = getStorePublicUrl();
+    const ogImageUrl = getStoreOgImageUrl();
+    return {
+      meta: [
+        { charSet: "utf-8" },
+        { name: "viewport", content: "width=device-width, initial-scale=1" },
+        { title: defaultMetaTitle },
+        { name: "description", content: defaultMetaDescription },
+        { name: "color-scheme", content: "light only" },
+        { name: "robots", content: "noindex, nofollow" },
+
+        { property: "og:type", content: "website" },
+        { property: "og:locale", content: "pt_BR" },
+        { property: "og:site_name", content: STORE_CONFIG.name },
+        { property: "og:title", content: defaultOgTitle },
+        { property: "og:description", content: defaultMetaDescription },
+        { property: "og:url", content: storeUrl },
+        { property: "og:image", content: ogImageUrl },
+        { property: "og:image:secure_url", content: ogImageUrl },
+        { property: "og:image:type", content: "image/jpeg" },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        { property: "og:image:alt", content: defaultOgTitle },
+
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: defaultOgTitle },
+        { name: "twitter:description", content: defaultMetaDescription },
+        { name: "twitter:image", content: ogImageUrl },
+      ],
+      links: [
+        {
+          rel: "stylesheet",
+          href: appCss,
+        },
+        { rel: "icon", href: "/favicon.png", type: "image/png" },
+        { rel: "preconnect", href: "https://fonts.googleapis.com" },
+        { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+        {
+          rel: "stylesheet",
+          href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap",
+        },
+      ],
+    };
+  },
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,

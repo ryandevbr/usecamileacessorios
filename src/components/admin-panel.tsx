@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { BatchImportDialog } from "@/components/batch-import-dialog";
+import { BulkPromoPanel } from "@/components/admin/BulkPromoPanel";
 import { StoryCardModal } from "@/components/admin/StoryCardModal";
 import { normalizeImageFile } from "@/lib/normalize-image";
 import { useStore } from "@/services/storeService";
@@ -87,6 +88,7 @@ export function AdminPanel() {
     loading,
     error,
     isRemote,
+    refresh,
     saveProduct,
     toggleProductField,
     duplicateProduct,
@@ -718,6 +720,12 @@ export function AdminPanel() {
                 </div>
               ))}
             </div>
+            <BulkPromoPanel
+              products={data.products}
+              categories={filterCategories}
+              onProductsUpdated={refresh}
+              defaultExpanded={false}
+            />
             <div className="flex flex-col sm:flex-row gap-3">
               <div className="relative flex-1">
                 <Search

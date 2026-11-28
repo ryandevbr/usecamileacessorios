@@ -27,6 +27,8 @@ export interface StoreHeroConfig {
 export interface StoreConfig {
   /** Identificador único da loja em minúsculas sem espaços (ex.: "patricia-hermogenes-modas") */
   slug: string;
+  /** URL pública oficial da vitrine (ex.: "https://sualoja.com.br" ou "https://sualoja.vercel.app") */
+  siteUrl?: string;
   name: string;
   niche: StoreNiche;
   whatsapp: string;
@@ -234,6 +236,51 @@ export function getPhysicalStoreMapsUrl(store: PhysicalStoreConfig): string {
 
 export function getDefaultBannerAlt(storeName: string = STORE_CONFIG.name): string {
   return `Banner ${storeName}`;
+}
+
+export function normalizePublicUrl(rawUrl: string | undefined | null): string {
+  const trimmed = String(rawUrl ?? "").trim().replace(/\/+$/, "");
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed.replace(/^http:\/\//i, "https://");
+  }
+  return `https://${trimmed}`;
+}
+
+export function getStorePublicUrl(config: StoreConfig = STORE_CONFIG): string {
+  const configured = normalizePublicUrl(config.siteUrl);
+  if (configured) return configured;
+
+  const viteSiteUrl = normalizePublicUrl(
+    (import.meta.env as Record<string, string | undefined>)["VITE_SITE_URL"],
+  );
+  if (viteSiteUrl) return viteSiteUrl;
+
+  if (typeof process !== "undefined" && process.env) {
+    const vercelProd = normalizePublicUrl(process.env["VERCEL_PROJECT_PRODUCTION_URL"]);
+    if (vercelProd) return vercelProd;
+    const vercelUrl = normalizePublicUrl(process.env["VERCEL_URL"]);
+    if (vercelUrl) return vercelUrl;
+  }
+
+  if (typeof window !== "undefined" && /^https?:\/\//i.test(window.location.origin)) {
+    return window.location.origin.replace(/\/+$/, "");
+  }
+
+  const slug = config.slug.trim().toLowerCase() || ACTIVE_STORE_SLUG;
+  return `https://${slug}.vercel.app`;
+}
+
+export function getStoreOgImageUrl(config: StoreConfig = STORE_CONFIG): string {
+  return `${getStorePublicUrl(config)}/og-image.jpg`;
+}
+
+export function getStoreMetaDescription(config: StoreConfig = STORE_CONFIG): string {
+  return (
+    config.hero.subtitle.trim() ||
+    config.tagline?.trim() ||
+    `Catálogo oficial da ${config.name}.`
+  );
 }
 
 export function getStoreThemeVariables(theme: StoreThemeConfig): Record<string, string> {
