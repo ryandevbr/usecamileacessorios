@@ -50,6 +50,7 @@ export interface StoreConfig {
  */
 export const STORE_CONFIG = {
   slug: import.meta.env.VITE_STORE_SLUG || "usecamileacessorios",
+  siteUrl: "https://usecamileacessorios.vercel.app",
   name: "usecamileacessorios",
   niche: "acessorios" as StoreNiche,
   enableAiDemoPricing: true,
