@@ -1,5 +1,4 @@
-import { priceOf } from "@/data/admin-defaults";
-import type { CartItem, Coupon } from "@/types";
+import { priceOf, type CartItem, type Coupon } from "@/data/catalog";
 
 export type { CartItem };
 

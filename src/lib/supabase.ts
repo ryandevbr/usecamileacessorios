@@ -36,25 +36,24 @@ export const PRODUCT_SELECT_COLUMNS_LEGACY =
 
 export interface ProductRow {
   id: string;
-  name?: string | null;
-  sku?: string | null;
-  category?: string | null;
-  material?: string | null;
-  price?: number | string | null;
-  sale_price?: number | string | null;
-  is_on_sale?: boolean | null;
-  sale_label?: string | null;
+  name: string;
+  sku: string | null;
+  category: string;
+  material: string;
+  price: number | string;
+  sale_price: number | string | null;
+  is_on_sale: boolean;
+  sale_label: string | null;
   listing_type?: string | null;
   rental_price?: number | string | null;
   rental_period?: string | null;
-  image_url?: string | null;
-  images?: unknown;
-  description?: string | null;
-  active?: boolean | null;
-  featured?: boolean | null;
-  in_stock?: boolean | null;
+  image_url: string | null;
+  description: string | null;
+  active: boolean;
+  featured: boolean;
+  in_stock: boolean;
   sold_out?: boolean | null;
-  characteristics?: unknown;
+  characteristics: unknown;
   sizes?: unknown;
 }
 
@@ -65,26 +64,15 @@ export function normalizeListingType(raw: unknown): ProductListingType {
 
 export function parseProductCharacteristics(raw: unknown): ProductCharacteristic[] {
   if (!Array.isArray(raw)) return [];
-  const result: ProductCharacteristic[] = [];
-  for (const item of raw) {
-    if (typeof item === "string") {
-      const clean = item.trim();
-      if (clean) result.push({ attribute: "", value: clean });
-      continue;
-    }
-    if (item != null && typeof item === "object") {
-      const rec = item as { attribute?: unknown; label?: unknown; value?: unknown };
-      const attribute =
-        typeof rec.attribute === "string"
-          ? rec.attribute
-          : typeof rec.label === "string"
-            ? rec.label
-            : "";
-      const value = typeof rec.value === "string" ? rec.value : "";
-      result.push({ attribute, value });
-    }
-  }
-  return result;
+  return raw
+    .filter(
+      (item): item is { attribute?: unknown; value?: unknown } =>
+        item != null && typeof item === "object",
+    )
+    .map((item) => ({
+      attribute: typeof item.attribute === "string" ? item.attribute : "",
+      value: typeof item.value === "string" ? item.value : "",
+    }));
 }
 
 export function parseProductSizes(raw: unknown): string[] {
@@ -101,52 +89,30 @@ export function parseProductSizes(raw: unknown): string[] {
   return result;
 }
 
-export function parseProductImages(rawImages: unknown, fallbackImageUrl?: string | null): string[] {
-  const fromArray = Array.isArray(rawImages)
-    ? rawImages
-        .filter((item): item is string => typeof item === "string" && item.trim() !== "")
-        .map((item) => item.trim())
-    : [];
-  if (fromArray.length > 0) return fromArray;
-  const single = typeof fallbackImageUrl === "string" ? fallbackImageUrl.trim() : "";
-  return single ? [single] : [];
-}
-
 export function mapProductRow(row: ProductRow): Product {
   const listingType = normalizeListingType(row.listing_type);
-  const parsedPrice = Number(row.price ?? 0);
-  const parsedSalePrice = Number(row.sale_price ?? 0);
   const parsedRentalPrice =
-    row.rental_price != null &&
-    Number.isFinite(Number(row.rental_price)) &&
-    Number(row.rental_price) > 0
+    row.rental_price != null && Number.isFinite(Number(row.rental_price)) && Number(row.rental_price) > 0
       ? Number(row.rental_price)
       : null;
-  const imageUrl = typeof row.image_url === "string" ? row.image_url.trim() : "";
-  const images = parseProductImages(row.images, imageUrl);
-  const category =
-    typeof row.category === "string" && row.category.trim() !== "" ? row.category.trim() : "Geral";
-  const material = typeof row.material === "string" ? row.material.trim() : "";
-
   const mapped: Product = {
-    id: String(row.id ?? ""),
-    name: typeof row.name === "string" ? row.name : "",
-    sku: typeof row.sku === "string" ? row.sku : "",
-    category,
-    material,
-    price: Number.isFinite(parsedPrice) ? parsedPrice : 0,
-    sale_price: Number.isFinite(parsedSalePrice) ? parsedSalePrice : 0,
+    id: row.id,
+    name: row.name,
+    sku: row.sku ?? "",
+    category: row.category,
+    material: row.material,
+    price: Number(row.price),
+    sale_price: Number(row.sale_price ?? 0),
     is_on_sale: Boolean(row.is_on_sale),
-    sale_label: typeof row.sale_label === "string" ? row.sale_label : "",
+    sale_label: row.sale_label ?? "",
     listing_type: listingType,
     rental_price: parsedRentalPrice,
-    rental_period: typeof row.rental_period === "string" ? row.rental_period.trim() || null : null,
-    image_url: imageUrl || images[0] || "",
-    images,
-    description: typeof row.description === "string" ? row.description : "",
-    active: row.active !== false,
+    rental_period: row.rental_period?.trim() || null,
+    image_url: row.image_url ?? "",
+    description: row.description ?? "",
+    active: Boolean(row.active),
     featured: Boolean(row.featured),
-    in_stock: row.in_stock !== false,
+    in_stock: Boolean(row.in_stock),
     characteristics: parseProductCharacteristics(row.characteristics),
     sizes: parseProductSizes(row.sizes),
   };
@@ -167,31 +133,26 @@ export function toProductPayload(product: Product, includeRental = true) {
       ? product.rental_period.trim()
       : null;
 
-  const safeCharacteristics = Array.isArray(product.characteristics) ? product.characteristics : [];
-
   const base = {
     id: product.id || crypto.randomUUID(),
     store_slug: ACTIVE_STORE_SLUG,
-    name: (product.name ?? "").trim(),
-    sku: (product.sku ?? "").trim(),
-    category: (product.category ?? "").trim() || "Geral",
-    material: (product.material ?? "").trim(),
-    price: Number(product.price ?? 0),
+    name: product.name.trim(),
+    sku: product.sku.trim(),
+    category: product.category,
+    material: product.material,
+    price: Number(product.price),
     sale_price: product.is_on_sale
-      ? Number(product.sale_price ?? 0)
+      ? Number(product.sale_price)
       : Math.max(0, Number(product.sale_price || 0)),
     is_on_sale: Boolean(product.is_on_sale),
-    sale_label: (product.sale_label ?? "").trim(),
-    image_url: (product.image_url ?? "").trim(),
-    description: (product.description ?? "").trim(),
+    sale_label: product.sale_label.trim(),
+    image_url: product.image_url.trim(),
+    description: product.description.trim(),
     active: Boolean(product.active),
     featured: Boolean(product.featured),
     in_stock: Boolean(product.in_stock),
-    characteristics: safeCharacteristics
-      .map((item) => ({
-        attribute: (item?.attribute ?? "").trim(),
-        value: (item?.value ?? "").trim(),
-      }))
+    characteristics: product.characteristics
+      .map((item) => ({ attribute: item.attribute.trim(), value: item.value.trim() }))
       .filter((item) => item.attribute !== "" || item.value !== ""),
     sizes: parseProductSizes(product.sizes),
   };

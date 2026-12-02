@@ -1,4 +1,3 @@
-import type { User } from "@supabase/supabase-js";
 import { ACTIVE_STORE_SLUG } from "@/config/store.config";
 import { isSupabaseConfigured, requireSupabase, supabase } from "@/lib/supabase";
 import { WRONG_STORE_ACCOUNT_ERROR, isUserAuthorizedForStore } from "@/lib/tenant-auth";
@@ -13,22 +12,6 @@ export interface AuthState {
   userId: string | null;
   mode: "supabase" | "demo";
   unauthorizedStore?: boolean | undefined;
-}
-
-function resolveUserMetadata(user: Pick<User, "user_metadata" | "app_metadata">): Record<string, unknown> {
-  const appMeta =
-    user.app_metadata && typeof user.app_metadata === "object"
-      ? (user.app_metadata as Record<string, unknown>)
-      : {};
-  const userMeta =
-    user.user_metadata && typeof user.user_metadata === "object"
-      ? (user.user_metadata as Record<string, unknown>)
-      : {};
-  return {
-    ...appMeta,
-    ...userMeta,
-    is_super_admin: userMeta["is_super_admin"] === true || appMeta["is_super_admin"] === true,
-  };
 }
 
 function getDemoAuthState(): AuthState {
@@ -58,7 +41,7 @@ export async function getAuthState(): Promise<AuthState> {
   }
 
   const user = data.session.user;
-  if (!isUserAuthorizedForStore(resolveUserMetadata(user))) {
+  if (!isUserAuthorizedForStore(user.user_metadata)) {
     await supabase.auth.signOut();
     return {
       authenticated: false,
@@ -85,7 +68,7 @@ export async function getAccessToken(): Promise<string | null> {
   if (error || !data.session?.access_token || !data.session.user) {
     return null;
   }
-  if (!isUserAuthorizedForStore(resolveUserMetadata(data.session.user))) {
+  if (!isUserAuthorizedForStore(data.session.user.user_metadata)) {
     await supabase.auth.signOut();
     return null;
   }
@@ -107,7 +90,7 @@ export async function signInAdmin(email: string, password: string): Promise<Auth
     );
   }
 
-  if (!isUserAuthorizedForStore(resolveUserMetadata(data.user))) {
+  if (!isUserAuthorizedForStore(data.user.user_metadata)) {
     await client.auth.signOut();
     throw new Error(WRONG_STORE_ACCOUNT_ERROR);
   }
@@ -151,7 +134,7 @@ export function subscribeAuthChanges(callback: (state: AuthState) => void): () =
     data: { subscription },
   } = client.auth.onAuthStateChange((_event, session) => {
     const user = session?.user;
-    if (user && !isUserAuthorizedForStore(resolveUserMetadata(user))) {
+    if (user && !isUserAuthorizedForStore(user.user_metadata)) {
       void client.auth.signOut();
       callback({
         authenticated: false,

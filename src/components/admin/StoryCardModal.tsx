@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
-import type { Product } from "@/types";
+import type { Product } from "@/data/catalog";
 import {
   generateProductStoryCard,
   type StoryCardResult,
@@ -148,7 +148,7 @@ export function StoryCardModal({
         if (!nextOpen) onClose();
       }}
     >
-      <DialogContent className="admin-scope max-h-[92dvh] overflow-y-auto w-[calc(100%-24px)] max-w-md space-y-4">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto w-[calc(100%-24px)] max-w-md space-y-4">
         <div>
           <DialogTitle className="font-display text-2xl">
             📲 Card 9:16 para Stories

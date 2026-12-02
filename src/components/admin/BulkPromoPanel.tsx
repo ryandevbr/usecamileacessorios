@@ -3,8 +3,7 @@ import { ChevronDown, ChevronUp, Loader2, RotateCcw, Tag, Zap } from "lucide-rea
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ACTIVE_STORE_SLUG } from "@/config/store.config";
-import { money } from "@/data/admin-defaults";
-import type { Product } from "@/types";
+import { money, type Product } from "@/data/catalog";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { mergeOptionValues, optionLookupKey } from "@/services/catalogOptionsService";
 import { loadStore, saveStore } from "@/services/storeService";

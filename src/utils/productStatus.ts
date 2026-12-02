@@ -1,7 +1,7 @@
 import { ACTIVE_STORE_SLUG } from "@/config/store.config";
+import type { Product } from "@/data/catalog";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { loadStore, saveStore } from "@/services/storeService";
-import type { Product } from "@/types";
 
 export const SOLD_OUT_PREFIX = "[ESGOTADO] ";
 
@@ -84,6 +84,7 @@ export async function toggleProductSoldOut(
     return { nextSoldOut, usedDescriptionFallback: true };
   }
 
+  // Fallback local (localStorage) quando Supabase não está configurado
   const current = loadStore();
   const nextProducts = current.products.map((item) =>
     item.id === product.id

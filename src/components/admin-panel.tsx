@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import {
   Plus,
   Pencil,
@@ -21,7 +22,6 @@ import {
   Ban,
   X,
   Save,
-  BarChart3,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -30,11 +30,9 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { BatchImportDialog } from "@/components/batch-import-dialog";
 import { BulkPromoPanel } from "@/components/admin/BulkPromoPanel";
 import { CatalogPdfModal } from "@/components/admin/CatalogPdfModal";
-import { StoreBrandLogo } from "@/components/admin/StoreBrandLogo";
 import { StoryCardModal } from "@/components/admin/StoryCardModal";
 import { isProductSoldOut, toggleProductSoldOut } from "@/utils/productStatus";
 import { normalizeImageFile } from "@/lib/normalize-image";
-import { useAuth } from "@/lib/auth-context";
 import { useStore } from "@/services/storeService";
 import {
   mergeOptionValues,
@@ -44,12 +42,17 @@ import {
 } from "@/services/catalogOptionsService";
 import { analyzeProductWithAi, isAnalyzableImageUrl } from "@/services/aiProductService";
 import {
+  WRONG_STORE_ACCOUNT_ERROR,
+  getAuthState,
+  signOutAdmin,
+  subscribeAuthChanges,
+} from "@/services/authService";
+import {
   deleteStoreImage,
   uploadOriginalBannerImage,
   uploadStoreImage,
 } from "@/services/storageService";
 import {
-  ACTIVE_STORE_SLUG,
   NICHE_CATALOG_DEFAULTS,
   STORE_CONFIG,
   getDefaultBannerAlt,
@@ -62,16 +65,17 @@ import {
   supportsSizes,
   toggleQuickSize,
 } from "@/config/store.config";
-import { money, priceOf } from "@/data/admin-defaults";
-import type {
-  AdminProfile,
-  Banner,
-  Coupon,
-  Product,
-  ProductListingType,
-  StoreAnnouncement,
-  StorePromotion,
-} from "@/types";
+import {
+  money,
+  priceOf,
+  type AdminProfile,
+  type Product,
+  type ProductListingType,
+  type Coupon,
+  type Banner,
+  type StoreAnnouncement,
+  type StorePromotion,
+} from "@/data/catalog";
 import { normalizeCode } from "@/services/couponService";
 
 function ensureOptionPresent(options: string[], current: string | undefined): string[] {
@@ -80,8 +84,8 @@ function ensureOptionPresent(options: string[], current: string | undefined): st
 }
 
 export function AdminPanel() {
-  const { authState, signOut } = useAuth();
-  const allowed = authState.authenticated;
+  const navigate = useNavigate();
+  const [allowed, setAllowed] = useState(false);
   const {
     data,
     loading,
@@ -211,18 +215,35 @@ export function AdminPanel() {
     });
   }, [data.products]);
 
-  const categoryBreakdown = useMemo(() => {
-    const counts = new Map<string, { total: number; active: number; onSale: number }>();
-    for (const p of data.products) {
-      const key = p.category.trim() || "Sem categoria";
-      const prev = counts.get(key) ?? { total: 0, active: 0, onSale: 0 };
-      prev.total += 1;
-      if (p.active) prev.active += 1;
-      if (p.is_on_sale) prev.onSale += 1;
-      counts.set(key, prev);
-    }
-    return [...counts.entries()].sort((a, b) => b[1].total - a[1].total);
-  }, [data.products]);
+  useEffect(() => {
+    let active = true;
+    void getAuthState().then((state) => {
+      if (!active) return;
+      if (!state.authenticated) {
+        if (state.unauthorizedStore) {
+          toast.error(WRONG_STORE_ACCOUNT_ERROR, { id: "wrong-store-account" });
+        }
+        void navigate({ to: "/login" });
+      } else {
+        setAllowed(true);
+      }
+    });
+
+    const unsubscribe = subscribeAuthChanges((state) => {
+      if (!state.authenticated) {
+        setAllowed(false);
+        if (state.unauthorizedStore) {
+          toast.error(WRONG_STORE_ACCOUNT_ERROR, { id: "wrong-store-account" });
+        }
+        void navigate({ to: "/login" });
+      }
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [navigate]);
 
   const handleSaveProduct = async () => {
     if (!edit) return;
@@ -673,10 +694,14 @@ export function AdminPanel() {
   if (!allowed) return null;
 
   return (
-    <main className="admin-scope min-h-screen bg-background">
+    <main className="min-h-screen bg-background">
       <header className="border-b">
         <div className="shell h-17 md:h-20 flex items-center justify-between gap-3">
-          <StoreBrandLogo compact />
+          <img
+            src="/logo.png"
+            alt={STORE_CONFIG.name}
+            className="h-11 sm:h-12 md:h-14 w-auto shrink-0 object-contain"
+          />
           <div className="flex gap-2 shrink-0">
             <Button
               variant="ghost"
@@ -698,7 +723,8 @@ export function AdminPanel() {
               aria-label="Sair"
               onClick={async () => {
                 try {
-                  await signOut();
+                  await signOutAdmin();
+                  await navigate({ to: "/login" });
                 } catch (err) {
                   toast.error(err instanceof Error ? err.message : "Erro ao sair.");
                 }
@@ -711,12 +737,12 @@ export function AdminPanel() {
         </div>
       </header>
       <div className="shell py-9">
-        <div className="flex justify-between items-center gap-4">
+        <div className="flex justify-between items-center">
           <div>
             <p className="eyebrow text-primary mb-2">Seu espaço de cuidado</p>
             <h1 className="text-4xl">Olá, {data.profile.name}.</h1>
           </div>
-          <span className="text-[10px] text-primary bg-secondary px-3 py-2 rounded shrink-0">
+          <span className="text-[10px] text-primary bg-secondary px-3 py-2 rounded">
             {isRemote ? "Supabase conectado" : "Demonstração local"}
           </span>
         </div>
@@ -726,11 +752,11 @@ export function AdminPanel() {
           </p>
         )}
         <div className="flex gap-3 border-b mt-8 mb-8 overflow-x-auto">
-          {["Produtos", "Banners", "Cupons", "Configurações", "Visualizações"].map((t) => (
+          {["Produtos", "Banners", "Cupons", "Configurações"].map((t) => (
             <Button
               key={t}
               variant="ghost"
-              className={`rounded-none px-5 h-12 shrink-0 ${tab === t ? "border-b-2 border-primary text-primary" : ""}`}
+              className={`rounded-none px-5 h-12 ${tab === t ? "border-b-2 border-primary text-primary" : ""}`}
               onClick={() => setTab(t)}
             >
               {t}
@@ -935,9 +961,7 @@ export function AdminPanel() {
                       <p className="text-[11px] text-muted-foreground mt-1">
                         {p.sku ? `${p.sku} · ` : ""}
                         {p.category} · {p.material}
-                        {showSizes && (p.sizes ?? []).length > 0
-                          ? ` · Tam: ${(p.sizes ?? []).join(", ")}`
-                          : ""}
+                        {showSizes && p.sizes.length > 0 ? ` · Tam: ${p.sizes.join(", ")}` : ""}
                       </p>
                       <div className="flex gap-3 mt-3 flex-wrap">
                         {(["active", "featured", "in_stock"] as const).map((key, i) => (
@@ -1498,180 +1522,6 @@ export function AdminPanel() {
                 />
               </div>
             </div>
-            <div className="rounded-xl border bg-background p-5 space-y-3 text-xs">
-              <p className="text-sm font-medium text-foreground">Identificação Multi-Tenant</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-muted-foreground">
-                <div>
-                  <span className="block text-[11px]">Loja ativa</span>
-                  <strong className="text-foreground">{STORE_CONFIG.name}</strong>
-                </div>
-                <div>
-                  <span className="block text-[11px]">Slug (store_slug)</span>
-                  <code className="text-foreground">{ACTIVE_STORE_SLUG}</code>
-                </div>
-                <div>
-                  <span className="block text-[11px]">Nicho</span>
-                  <strong className="text-foreground">{nicheDisplayLabel}</strong>
-                </div>
-                <div>
-                  <span className="block text-[11px]">Conta conectada</span>
-                  <strong className="text-foreground">
-                    {authState.email || (isRemote ? "Autenticada" : "Modo demonstração local")}
-                  </strong>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-        {tab === "Visualizações" && (
-          <div className="space-y-8">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h2 className="text-3xl flex items-center gap-2.5">
-                  <BarChart3 size={24} className="text-primary shrink-0" />
-                  Visualizações e Vitrine
-                </h2>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Resumo de visibilidade do catálogo, destaques e atalhos para pré-visualizar sua
-                  loja pública.
-                </p>
-              </div>
-              <Button variant="outline" asChild>
-                <a href="/" target="_blank" rel="noreferrer">
-                  <ExternalLink size={15} />
-                  Abrir vitrine pública
-                </a>
-              </Button>
-            </div>
-
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-              {[
-                ["Ativos na vitrine", data.products.filter((p) => p.active).length],
-                ["Destaques", data.products.filter((p) => p.active && p.featured).length],
-                ["Em promoção", data.products.filter((p) => p.active && p.is_on_sale).length],
-                [
-                  "Aluguel",
-                  data.products.filter(
-                    (p) => p.listing_type === "rental" || p.listing_type === "both",
-                  ).length,
-                ],
-                ["Banners ativos", data.banners.filter((b) => b.active).length],
-                ["Cupons ativos", data.coupons.filter((c) => c.active).length],
-              ].map(([label, count]) => (
-                <div key={String(label)} className="rounded-xl border bg-muted/25 p-4">
-                  <p className="text-[11px] text-muted-foreground">{label}</p>
-                  <p className="font-display text-3xl mt-1.5 text-foreground">{count}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="grid gap-6 lg:grid-cols-2">
-              <section className="rounded-xl border bg-background p-5 space-y-4">
-                <div>
-                  <h3 className="text-xl">Distribuição por categoria</h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    Peças ativas em relação ao total cadastrado em cada categoria.
-                  </p>
-                </div>
-                {categoryBreakdown.length === 0 ? (
-                  <p className="text-xs text-muted-foreground py-6 text-center">
-                    Nenhum produto cadastrado ainda.
-                  </p>
-                ) : (
-                  <div className="space-y-3">
-                    {categoryBreakdown.map(([catName, stats]) => {
-                      const pct =
-                        data.products.length > 0
-                          ? Math.round((stats.total / data.products.length) * 100)
-                          : 0;
-                      return (
-                        <div key={catName} className="space-y-1">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-medium text-foreground">{catName}</span>
-                            <span className="text-muted-foreground">
-                              {stats.active} ativa(s) de {stats.total} ({pct}%)
-                            </span>
-                          </div>
-                          <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                            <div
-                              className="h-full rounded-full bg-primary transition-all"
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-
-              <section className="rounded-xl border bg-background p-5 space-y-4">
-                <div>
-                  <h3 className="text-xl">Links rápidos da vitrine</h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    Copie links diretos das peças em destaque para Stories e WhatsApp.
-                  </p>
-                </div>
-                {data.products.filter((p) => p.active).length === 0 ? (
-                  <p className="text-xs text-muted-foreground py-6 text-center">
-                    Ative produtos para visualizar links rápidos aqui.
-                  </p>
-                ) : (
-                  <div className="divide-y">
-                    {data.products
-                      .filter((p) => p.active)
-                      .slice(0, 6)
-                      .map((p) => (
-                        <div key={p.id} className="flex items-center justify-between gap-3 py-2.5">
-                          <div className="flex items-center gap-3 min-w-0">
-                            {p.image_url && (
-                              <img
-                                src={p.image_url}
-                                alt={p.name}
-                                className="size-10 rounded object-cover shrink-0 border"
-                              />
-                            )}
-                            <div className="min-w-0">
-                              <p className="text-sm font-medium truncate">{p.name}</p>
-                              <p className="text-[11px] text-muted-foreground truncate">
-                                {p.category} · {money(priceOf(p))}
-                              </p>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              title="Copiar link direto"
-                              aria-label={`Copiar link de ${p.name}`}
-                              onClick={async () => {
-                                await navigator.clipboard.writeText(
-                                  `${window.location.origin}/?produto=${p.id}`,
-                                );
-                                toast.success("Link copiado!");
-                              }}
-                            >
-                              <LinkIcon size={15} />
-                            </Button>
-                            <Button variant="outline" size="icon" asChild>
-                              <a
-                                href={`/?produto=${p.id}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                title="Visualizar na vitrine"
-                                aria-label={`Abrir ${p.name} na vitrine`}
-                              >
-                                <ExternalLink size={15} />
-                              </a>
-                            </Button>
-                          </div>
-                        </div>
-                      ))}
-                  </div>
-                )}
-              </section>
-            </div>
           </div>
         )}
       </div>
@@ -1690,7 +1540,7 @@ export function AdminPanel() {
         }}
       >
         <DialogContent
-          className="admin-scope max-h-[90dvh] overflow-hidden flex flex-col w-[calc(100%-24px)] max-w-2xl"
+          className="max-h-[90dvh] overflow-hidden flex flex-col w-[calc(100%-24px)] max-w-2xl"
           onOpenAutoFocus={(e) => e.preventDefault()}
         >
           <DialogTitle className="font-display text-3xl">
@@ -1987,13 +1837,13 @@ export function AdminPanel() {
                     <p className="text-xs font-medium text-foreground">
                       Tamanhos disponíveis (opcional)
                     </p>
-                    {(edit.sizes ?? []).length > 0 && (
+                    {edit.sizes.length > 0 && (
                       <button
                         type="button"
                         className="text-[11px] font-medium text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
                         onClick={() => setEdit({ ...edit, sizes: [] })}
                       >
-                        Limpar ({(edit.sizes ?? []).length})
+                        Limpar ({edit.sizes.length})
                       </button>
                     )}
                   </div>
@@ -2003,7 +1853,7 @@ export function AdminPanel() {
                     aria-label="Tamanhos disponíveis"
                   >
                     {availableQuickSizes.map((size) => {
-                      const selected = (edit.sizes ?? []).includes(size);
+                      const selected = edit.sizes.includes(size);
                       return (
                         <button
                           key={size}
@@ -2012,7 +1862,7 @@ export function AdminPanel() {
                           onClick={() =>
                             setEdit({
                               ...edit,
-                              sizes: toggleQuickSize(edit.sizes ?? [], size),
+                              sizes: toggleQuickSize(edit.sizes, size),
                             })
                           }
                           className={`min-h-8 min-w-10 rounded-md border px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
@@ -2054,7 +1904,7 @@ export function AdminPanel() {
               </label>
               <div>
                 <p className="text-sm mb-3">Características</p>
-                {(edit.characteristics ?? []).map((c, i) => (
+                {edit.characteristics.map((c, i) => (
                   <div className="flex gap-2 mb-2" key={i}>
                     <input
                       aria-label="Atributo"
@@ -2063,7 +1913,7 @@ export function AdminPanel() {
                       onChange={(e) =>
                         setEdit({
                           ...edit,
-                          characteristics: (edit.characteristics ?? []).map((row, n) =>
+                          characteristics: edit.characteristics.map((row, n) =>
                             n === i ? { ...row, attribute: e.target.value } : row,
                           ),
                         })
@@ -2076,7 +1926,7 @@ export function AdminPanel() {
                       onChange={(e) =>
                         setEdit({
                           ...edit,
-                          characteristics: (edit.characteristics ?? []).map((row, n) =>
+                          characteristics: edit.characteristics.map((row, n) =>
                             n === i ? { ...row, value: e.target.value } : row,
                           ),
                         })
@@ -2089,7 +1939,7 @@ export function AdminPanel() {
                       onClick={() =>
                         setEdit({
                           ...edit,
-                          characteristics: (edit.characteristics ?? []).filter((_, n) => n !== i),
+                          characteristics: edit.characteristics.filter((_, n) => n !== i),
                         })
                       }
                     >
@@ -2102,10 +1952,7 @@ export function AdminPanel() {
                   onClick={() =>
                     setEdit({
                       ...edit,
-                      characteristics: [
-                        ...(edit.characteristics ?? []),
-                        { attribute: "", value: "" },
-                      ],
+                      characteristics: [...edit.characteristics, { attribute: "", value: "" }],
                     })
                   }
                 >
@@ -2267,7 +2114,7 @@ export function AdminPanel() {
         </DialogContent>
       </Dialog>
       <Dialog open={!!coupon} onOpenChange={(v) => !v && setCoupon(null)}>
-        <DialogContent className="admin-scope max-h-[90dvh] overflow-y-auto">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogTitle className="font-display text-3xl">Cupom</DialogTitle>
           <DialogDescription>Condições de desconto</DialogDescription>
           {coupon && (
@@ -2379,7 +2226,7 @@ export function AdminPanel() {
           }
         }}
       >
-        <DialogContent className="admin-scope max-h-[90dvh] overflow-y-auto">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogTitle className="font-display text-3xl">Banner</DialogTitle>
           <DialogDescription>Foto de destaque da loja</DialogDescription>
           {banner && (
@@ -2473,7 +2320,7 @@ export function AdminPanel() {
         </DialogContent>
       </Dialog>
       <Dialog open={!!confirm} onOpenChange={(v) => !v && setConfirm(null)}>
-        <DialogContent className="admin-scope">
+        <DialogContent>
           <DialogTitle>Excluir este item?</DialogTitle>
           <DialogDescription>Esta ação não pode ser desfeita.</DialogDescription>
           <div className="flex gap-3">
@@ -2507,7 +2354,7 @@ export function AdminPanel() {
         </DialogContent>
       </Dialog>
       <Dialog open={manageOptionsOpen} onOpenChange={setManageOptionsOpen}>
-        <DialogContent className="admin-scope max-h-[88dvh] overflow-hidden flex flex-col w-[calc(100%-24px)] max-w-lg">
+        <DialogContent className="max-h-[88dvh] overflow-hidden flex flex-col w-[calc(100%-24px)] max-w-lg">
           <DialogTitle className="font-display text-3xl">
             Categorias e {materialLabelPluralLower}
           </DialogTitle>
@@ -2656,7 +2503,7 @@ export function AdminPanel() {
         </DialogContent>
       </Dialog>
       <Dialog open={profile} onOpenChange={setProfile}>
-        <DialogContent className="admin-scope">
+        <DialogContent>
           <DialogTitle className="font-display text-3xl">Seu perfil</DialogTitle>
           <DialogDescription>
             {isRemote ? "Dados da administradora" : "Perfil local da administradora"}
@@ -2722,7 +2569,7 @@ export function AdminPanel() {
           if (!v && !isBulkProcessing) setBulkDeleteConfirmOpen(false);
         }}
       >
-        <DialogContent className="admin-scope">
+        <DialogContent>
           <DialogTitle>Excluir produtos selecionados?</DialogTitle>
           <DialogDescription>
             Tem certeza que deseja excluir {selectedProductIds.length} produto(s) selecionado(s)?

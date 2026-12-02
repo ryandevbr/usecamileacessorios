@@ -1,21 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  ACTIVE_STORE_SLUG,
-  getDefaultBannerAlt,
-  getStoreEnableRental,
-  type PhysicalStoreConfig,
-} from "@/config/store.config";
-import { normalizePhysicalStore } from "@/lib/physical-store";
+import { ACTIVE_STORE_SLUG, STORE_CONFIG, getDefaultBannerAlt } from "@/config/store.config";
 import {
   defaultPromotion,
   emptyStoreData,
-  initialAdminStoreData,
-} from "@/data/admin-defaults";
+  initialData,
+  type AdminProfile,
+  type Banner,
+  type Coupon,
+  type Product,
+  type StoreAnnouncement,
+  type StoreData,
+  type StorePromotion,
+} from "@/data/catalog";
 import {
   PRODUCT_SELECT_COLUMNS,
   PRODUCT_SELECT_COLUMNS_LEGACY,
   isSupabaseConfigured,
   mapProductRow,
+  parseProductSizes,
   requireSupabase,
   supabase,
   toProductPayload,
@@ -23,17 +25,8 @@ import {
 } from "@/lib/supabase";
 import { normalizeCode } from "@/services/couponService";
 import { deleteStoreImage, deleteStoreImages } from "@/services/storageService";
-import type {
-  AdminProfile,
-  Banner,
-  Coupon,
-  Product,
-  StoreAnnouncement,
-  StoreData,
-  StorePromotion,
-} from "@/types";
 
-const KEY = `store-template-v2-${ACTIVE_STORE_SLUG}`;
+const KEY = `store-template-v1-${ACTIVE_STORE_SLUG}`;
 const STORE_EVENT = "store-template-changed";
 const DEFAULT_BANNER_ALT = getDefaultBannerAlt();
 
@@ -158,74 +151,43 @@ function notifyStoreChanged() {
   }
 }
 
-export function normalizeStoreData(
-  raw: Partial<StoreData> | null | undefined,
-  fallback: StoreData,
-): StoreData {
-  const source = raw && typeof raw === "object" ? raw : {};
-  const normalizedProducts = Array.isArray(source.products)
-    ? source.products.map((item) => mapProductRow(item as unknown as ProductRow))
-    : Array.isArray(fallback.products)
-      ? fallback.products.map((item) => mapProductRow(item as unknown as ProductRow))
-      : [];
-  const normalizedBanners = Array.isArray(source.banners)
-    ? source.banners
-    : Array.isArray(fallback.banners)
-      ? fallback.banners
-      : [];
-  const normalizedCoupons = Array.isArray(source.coupons)
-    ? source.coupons
-    : Array.isArray(fallback.coupons)
-      ? fallback.coupons
-      : [];
-  const mergedPhysicalStore = normalizePhysicalStore(
-    source.physicalStore ?? undefined,
-    fallback.physicalStore ?? undefined,
-  );
-
-  return {
-    ...structuredClone(fallback),
-    ...source,
-    products: normalizedProducts,
-    banners: normalizedBanners,
-    coupons: normalizedCoupons,
-    announcement: {
-      ...fallback.announcement,
-      ...(source.announcement ?? {}),
-    },
-    promotion: {
-      ...defaultPromotion,
-      ...(source.promotion ?? {}),
-      promo_cta_type: source.promotion?.promo_cta_type === "whatsapp" ? "whatsapp" : "vitrine",
-    },
-    enable_rental: Boolean(source.enable_rental ?? fallback.enable_rental ?? getStoreEnableRental()),
-    physicalStore: mergedPhysicalStore,
-    profile: {
-      ...fallback.profile,
-      ...(source.profile ?? {}),
-    },
-  };
-}
-
 export function loadStore(): StoreData {
-  if (typeof window === "undefined") {
-    return normalizeStoreData(initialAdminStoreData, initialAdminStoreData);
-  }
   try {
-    const raw = window.localStorage.getItem(KEY);
-    if (!raw) return normalizeStoreData(initialAdminStoreData, initialAdminStoreData);
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return structuredClone(initialData);
     const parsed = JSON.parse(raw) as Partial<StoreData>;
-    return normalizeStoreData(parsed, initialAdminStoreData);
+    const normalizedProducts = Array.isArray(parsed.products)
+      ? parsed.products.map((item) => ({
+          ...item,
+          sizes: parseProductSizes((item as { sizes?: unknown }).sizes),
+        }))
+      : structuredClone(initialData.products);
+    return {
+      ...structuredClone(initialData),
+      ...parsed,
+      products: normalizedProducts,
+      announcement: {
+        ...initialData.announcement,
+        ...(parsed.announcement ?? {}),
+      },
+      promotion: {
+        ...defaultPromotion,
+        ...(parsed.promotion ?? {}),
+        promo_cta_type: parsed.promotion?.promo_cta_type === "whatsapp" ? "whatsapp" : "vitrine",
+      },
+      profile: {
+        ...initialData.profile,
+        ...(parsed.profile ?? {}),
+      },
+    };
   } catch {
-    return normalizeStoreData(initialAdminStoreData, initialAdminStoreData);
+    return structuredClone(initialData);
   }
 }
 
 export function saveStore(data: StoreData) {
-  if (typeof window !== "undefined") {
-    window.localStorage.setItem(KEY, JSON.stringify(data));
-    notifyStoreChanged();
-  }
+  localStorage.setItem(KEY, JSON.stringify(data));
+  notifyStoreChanged();
 }
 
 export async function fetchStoreData(scope: StoreScope = "public"): Promise<StoreData> {
@@ -300,7 +262,6 @@ export async function fetchStoreData(scope: StoreScope = "public"): Promise<Stor
       throw new Error(`Erro ao carregar produtos: ${productsRes.error.message}`);
     }
   }
-
   let bannersRows = (bannersRes.data ?? []) as HeroBannerRow[];
   if (bannersRes.error) {
     if (
@@ -325,11 +286,9 @@ export async function fetchStoreData(scope: StoreScope = "public"): Promise<Stor
       throw new Error(`Erro ao carregar banners: ${bannersRes.error.message}`);
     }
   }
-
   if (couponsRes.error) {
     throw new Error(`Erro ao carregar cupons: ${couponsRes.error.message}`);
   }
-
   let settingsRow = settingsRes.data as StoreSettingsRow | null;
   if (settingsRes.error) {
     const sErrMsg = settingsRes.error.message || "";
@@ -357,11 +316,11 @@ export async function fetchStoreData(scope: StoreScope = "public"): Promise<Stor
     ? {
         active: Boolean(settingsRow.announcement_active),
         text: settingsRow.announcement_text ?? "",
-        link: settingsRow.announcement_link ?? "#colecao",
+        link: settingsRow.announcement_link ?? "#vitrine",
       }
     : { ...emptyStoreData.announcement };
   const promotion: StorePromotion = mapPromotionRow(settingsRow);
-  const enable_rental = Boolean(settingsRow?.enable_rental ?? getStoreEnableRental());
+  const enable_rental = Boolean(settingsRow?.enable_rental ?? STORE_CONFIG.enable_rental ?? false);
 
   let profile: AdminProfile = { ...emptyStoreData.profile };
   if (scope === "admin") {
@@ -388,20 +347,13 @@ export async function fetchStoreData(scope: StoreScope = "public"): Promise<Stor
     }
   }
 
-  const remotePhysicalStore = (
-    settingsRow as { physicalStore?: Partial<PhysicalStoreConfig> | null } | null
-  )?.physicalStore;
-
   return {
-    products: (Array.isArray(productRows) ? productRows : []).map(mapProductRow),
-    banners: (Array.isArray(bannersRows) ? bannersRows : []).map(mapBannerRow),
-    coupons: (Array.isArray(couponsRes.data) ? (couponsRes.data as CouponRow[]) : []).map(
-      mapCouponRow,
-    ),
+    products: productRows.map(mapProductRow),
+    banners: bannersRows.map(mapBannerRow),
+    coupons: ((couponsRes.data ?? []) as CouponRow[]).map(mapCouponRow),
     announcement,
     promotion,
     enable_rental,
-    physicalStore: normalizePhysicalStore(remotePhysicalStore),
     profile,
   };
 }
@@ -446,7 +398,7 @@ export async function upsertProduct(product: Product, previousImageUrl?: string)
     if (missingRentalCol) {
       if ((product.listing_type ?? "sale") !== "sale") {
         throw new Error(
-          "As colunas de aluguel ainda não existem no Supabase. Execute a migração de aluguel no SQL Editor do Supabase.",
+          "As colunas de aluguel ainda não existem no Supabase. Execute o arquivo supabase_rental_migration.sql no SQL Editor do Supabase.",
         );
       }
       const legacyPayload = toProductPayload(product, false);
@@ -597,7 +549,7 @@ export async function saveStoreAnnouncement(
     store_slug: ACTIVE_STORE_SLUG,
     announcement_active: Boolean(announcement.active),
     announcement_text: announcement.text.trim(),
-    announcement_link: announcement.link.trim() || "#colecao",
+    announcement_link: announcement.link.trim() || "#vitrine",
   };
 
   const { data, error } = await client
@@ -614,7 +566,7 @@ export async function saveStoreAnnouncement(
   return {
     active: Boolean(row.announcement_active),
     text: row.announcement_text ?? "",
-    link: row.announcement_link ?? "#colecao",
+    link: row.announcement_link ?? "#vitrine",
   };
 }
 
@@ -662,7 +614,7 @@ export async function saveStoreRentalSetting(enableRental: boolean): Promise<boo
     const msg = error?.message || "";
     if (error?.code === "42703" || error?.code === "PGRST204" || msg.includes("enable_rental")) {
       throw new Error(
-        "A coluna enable_rental ainda não existe no Supabase. Execute a migração de aluguel no SQL Editor.",
+        "A coluna enable_rental ainda não existe no Supabase. Execute supabase_rental_migration.sql no SQL Editor.",
       );
     }
     throw new Error(`Erro ao salvar configuração de aluguel: ${error?.message ?? "resposta vazia"}`);
@@ -746,9 +698,7 @@ export function useStore(options?: { scope?: StoreScope; enabled?: boolean }) {
   const scope = options?.scope ?? "public";
   const enabled = options?.enabled ?? true;
   const [data, setData] = useState<StoreData>(() =>
-    isSupabaseConfigured
-      ? normalizeStoreData(emptyStoreData, emptyStoreData)
-      : normalizeStoreData(initialAdminStoreData, initialAdminStoreData),
+    isSupabaseConfigured ? emptyStoreData : initialData,
   );
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured && enabled);
   const [error, setError] = useState<string | null>(null);
@@ -765,7 +715,7 @@ export function useStore(options?: { scope?: StoreScope; enabled?: boolean }) {
     setLoading(true);
     try {
       const remoteData = await fetchStoreData(scope);
-      setData(normalizeStoreData(remoteData, emptyStoreData));
+      setData(remoteData);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erro ao carregar dados da loja.");
@@ -793,11 +743,10 @@ export function useStore(options?: { scope?: StoreScope; enabled?: boolean }) {
   }, [refresh, enabled]);
 
   const update = useCallback((next: StoreData) => {
-    const normalized = normalizeStoreData(next, emptyStoreData);
     if (!isSupabaseConfigured) {
-      saveStore(normalized);
+      saveStore(next);
     }
-    setData(normalized);
+    setData(next);
   }, []);
 
   const saveProduct = useCallback(

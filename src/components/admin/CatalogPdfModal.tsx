@@ -3,7 +3,7 @@ import { Download, FileText, Loader2, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import type { Product } from "@/types";
+import type { Product } from "@/data/catalog";
 import { mergeOptionValues } from "@/services/catalogOptionsService";
 import { filterCatalogProducts, generateCatalogPdf } from "@/utils/generateCatalogPdf";
 
@@ -117,7 +117,7 @@ export function CatalogPdfModal({
         if (!nextOpen && !isBusy) onClose();
       }}
     >
-      <DialogContent className="admin-scope max-h-[90dvh] overflow-y-auto w-[calc(100%-24px)] max-w-md space-y-4">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto w-[calc(100%-24px)] max-w-md space-y-4">
         <div>
           <DialogTitle className="font-display text-2xl flex items-center gap-2">
             <FileText size={20} className="text-primary shrink-0" />

@@ -1,7 +1,6 @@
 import { jsPDF } from "jspdf";
 import { STORE_CONFIG } from "@/config/store.config";
-import { money, priceOf } from "@/data/admin-defaults";
-import type { Product } from "@/types";
+import { money, priceOf, type Product } from "@/data/catalog";
 import { optionLookupKey } from "@/services/catalogOptionsService";
 import { cleanDisplayStoreUrl } from "@/utils/generateStoryCard";
 import { isProductSoldOut } from "@/utils/productStatus";

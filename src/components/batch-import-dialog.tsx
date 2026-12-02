@@ -25,8 +25,7 @@ import {
   supportsSizes,
   toggleQuickSize,
 } from "@/config/store.config";
-import { money } from "@/data/admin-defaults";
-import type { Product } from "@/types";
+import { money, type Product } from "@/data/catalog";
 import {
   BATCH_RETRY_ROUNDS,
   NICHE_FALLBACK_DEMO_PRICE,
@@ -436,7 +435,7 @@ export function BatchImportDialog({
             defaultMaterial;
           const resolvedName =
             analysis.name.trim() || fallbackProductName(currentItem.originalName);
-          const characteristics = (Array.isArray(analysis.characteristics) ? analysis.characteristics : []).map((row) => ({
+          const characteristics = analysis.characteristics.map((row) => ({
             attribute: row.label,
             value: row.value,
           }));
@@ -658,7 +657,7 @@ export function BatchImportDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
-        className="admin-scope max-h-[90dvh] overflow-hidden flex flex-col w-[calc(100%-24px)] max-w-2xl"
+        className="max-h-[90dvh] overflow-hidden flex flex-col w-[calc(100%-24px)] max-w-2xl"
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         <DialogTitle className="font-display text-3xl flex items-center gap-2">

@@ -39,6 +39,10 @@ const LEGACY_ACCESSORY_SIGNATURE_KEYS = new Set(
   ["Anéis", "Colares", "Brincos", "Prata 925", "Semijoia"].map(optionLookupKey),
 );
 
+/**
+ * Detecta se a lista de catalog_options vinda do Supabase contém apenas
+ * o seed padrão antigo de acessórios (ex.: Anéis, Colares, Brincos, Prata 925, Semijoia).
+ */
 export function isLegacyAccessoriesOnlyOptions(options: CatalogOption[]): boolean {
   if (options.length === 0) return false;
 
@@ -68,6 +72,7 @@ async function hasAnyProductInDatabase(): Promise<boolean> {
     .select("id", { count: "exact", head: true })
     .eq("store_slug", ACTIVE_STORE_SLUG);
   if (error) {
+    // Em caso de falha na checagem de contagem, evita substituir opções existentes por segurança
     return true;
   }
   return (count ?? 0) > 0;
@@ -342,7 +347,7 @@ export function useCatalogOptions(options?: { enabled?: boolean; autoSeed?: bool
   const enabled = options?.enabled ?? true;
   const autoSeed = options?.autoSeed ?? false;
   const [items, setItems] = useState<CatalogOption[]>(() =>
-    isSupabaseConfigured ? [] : buildDefaultOptions(STORE_CONFIG.niche),
+    buildDefaultOptions(STORE_CONFIG.niche),
   );
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured && enabled);
   const [error, setError] = useState<string | null>(null);
@@ -416,42 +421,31 @@ export function useCatalogOptions(options?: { enabled?: boolean; autoSeed?: bool
     };
   }, [refresh, enabled]);
 
-  const safeItems = useMemo(() => (Array.isArray(items) ? items : []), [items]);
-  const categories = useMemo(
-    () => safeItems.filter((item) => item.type === "category"),
-    [safeItems],
-  );
-  const materials = useMemo(
-    () => safeItems.filter((item) => item.type === "material"),
-    [safeItems],
-  );
+  const categories = useMemo(() => items.filter((item) => item.type === "category"), [items]);
+  const materials = useMemo(() => items.filter((item) => item.type === "material"), [items]);
   const categoryNames = useMemo(() => categories.map((item) => item.name), [categories]);
   const materialNames = useMemo(() => materials.map((item) => item.name), [materials]);
 
   const addOption = useCallback(async (type: CatalogOptionType, rawName: string) => {
     const created = await addCatalogOption(type, rawName);
-    setItems((prev) => {
-      const list = Array.isArray(prev) ? prev : [];
-      return list.some((item) => item.id === created.id) ? list : [...list, created];
-    });
+    setItems((prev) => (prev.some((item) => item.id === created.id) ? prev : [...prev, created]));
     return created;
   }, []);
 
   const removeOption = useCallback(async (id: string) => {
     await deleteCatalogOption(id);
-    setItems((prev) => (Array.isArray(prev) ? prev.filter((item) => item.id !== id) : []));
+    setItems((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
   const applyNicheDefaults = useCallback(async (niche: StoreNiche = STORE_CONFIG.niche) => {
     autoSyncAttemptedRef.current = true;
     const next = await resetCatalogOptionsToNicheDefaults(niche);
-    setItems(Array.isArray(next) ? next : []);
-    return Array.isArray(next) ? next : [];
+    setItems(next);
+    return next;
   }, []);
 
   return {
-    options: safeItems,
-    catalogOptions: safeItems,
+    options: items,
     categories,
     materials,
     categoryNames,
