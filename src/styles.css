@@ -407,6 +407,38 @@ label {
   }
 }
 
+.splash-panel {
+  transition: transform 800ms cubic-bezier(0.76, 0, 0.24, 1);
+}
+.splash-frame {
+  transform-origin: center;
+  transition:
+    opacity 450ms ease-out,
+    transform 450ms ease-out;
+}
+.splash-wordmark,
+.splash-accessories {
+  color: #b8a498;
+  white-space: nowrap;
+}
+.splash-wordmark {
+  font-family: "Cormorant Garamond", serif;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+}
+.splash-accessories {
+  display: inline-block;
+  font-family: Inter, sans-serif;
+  font-weight: 300;
+  letter-spacing: 0.28em;
+}
+.splash-laser {
+  background: #e11d89;
+  box-shadow: 0 0 18px 4px rgba(225, 29, 137, 0.9);
+  transform-origin: left center;
+  transition: transform 500ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
