@@ -244,7 +244,19 @@ async function verifyAdminAuth(request: Request): Promise<Response | null> {
     .trim()
     .toLowerCase();
 
-  if (!isUserAuthorizedForStore(data.user.user_metadata, activeStoreSlug)) {
+  const combinedMetadata = {
+    ...(data.user.app_metadata && typeof data.user.app_metadata === "object"
+      ? data.user.app_metadata
+      : {}),
+    ...(data.user.user_metadata && typeof data.user.user_metadata === "object"
+      ? data.user.user_metadata
+      : {}),
+    is_super_admin:
+      data.user.user_metadata?.["is_super_admin"] === true ||
+      data.user.app_metadata?.["is_super_admin"] === true,
+  };
+
+  if (!isUserAuthorizedForStore(combinedMetadata, activeStoreSlug)) {
     return jsonResponse({ code: "FORBIDDEN", error: WRONG_STORE_ACCOUNT_ERROR }, 403);
   }
 

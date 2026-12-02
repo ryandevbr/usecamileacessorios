@@ -69,7 +69,7 @@ export function buildDemoPromoPricing(
     return { is_on_sale: false, sale_price: 0, sale_label: "" };
   }
 
-  const discountPercent = Math.round((1 - salePrice / originalPrice) * 100);
+  const discountPercent = globalThis.Math.round((1 - salePrice / originalPrice) * 100);
   return {
     is_on_sale: true,
     sale_price: salePrice,

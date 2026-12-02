@@ -1,4 +1,5 @@
-import { priceOf, type CartItem, type Coupon } from "@/data/catalog";
+import { priceOf } from "@/data/admin-defaults";
+import type { CartItem, Coupon } from "@/types";
 
 export type { CartItem };
 
@@ -33,8 +34,8 @@ export function calculateCoupon(
       );
   return {
     subtotal,
-    discount: Math.round(discount * 100) / 100,
-    total: Math.round((subtotal - discount) * 100) / 100,
+    discount: globalThis.Math.round(discount * 100) / 100,
+    total: globalThis.Math.round((subtotal - discount) * 100) / 100,
     error,
     mixed: !coupon.allow_on_sale && eligible < subtotal && eligible > 0,
   };

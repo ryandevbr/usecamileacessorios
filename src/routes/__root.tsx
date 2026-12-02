@@ -9,40 +9,32 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
-import { Toaster } from "sonner";
-import {
-  STORE_CONFIG,
-  applyStoreTheme,
-  buildRootThemeCss,
-  getStoreMetaDescription,
-  getStoreOgImageUrl,
-  getStorePublicUrl,
-} from "@/config/store.config";
 
 import appCss from "../styles.css?url";
+import { STORE_CONFIG } from "@/config/store.config";
+import { AuthProvider } from "@/lib/auth-context";
+import { applyStoreTheme, buildRootThemeCss } from "@/lib/store-theme";
+import { Toaster } from "sonner";
 
-const defaultMetaTitle = `${STORE_CONFIG.name} | Catálogo Oficial`;
-const defaultOgTitle = `${STORE_CONFIG.name} — Catálogo Oficial`;
-const defaultMetaDescription = getStoreMetaDescription();
+if (typeof document !== "undefined") {
+  applyStoreTheme(STORE_CONFIG.theme, STORE_CONFIG.name);
+}
 
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
-        <img src="/logo.png" alt={STORE_CONFIG.name} className="brand-logo mx-auto mb-8" />
         <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">
-          Esta página não foi encontrada
-        </h2>
+        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Que tal encontrar seu próximo favorito na nossa vitrine?
+          The page you're looking for doesn't exist or has been moved.
         </p>
         <div className="mt-6">
           <Link
             to="/"
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Voltar para a vitrine
+            Go home
           </Link>
         </div>
       </div>
@@ -58,10 +50,10 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          Esta página não carregou
+          This page didn't load
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Algo deu errado por aqui. Você pode tentar novamente ou voltar para o início.
+          Something went wrong on our end. You can try refreshing or head back home.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
@@ -71,13 +63,13 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
             }}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Tentar novamente
+            Try again
           </button>
           <a
             href="/"
             className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
-            Voltar ao início
+            Go home
           </a>
         </div>
       </div>
@@ -86,51 +78,44 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => {
-    const storeUrl = getStorePublicUrl();
-    const ogImageUrl = getStoreOgImageUrl();
-    return {
-      meta: [
-        { charSet: "utf-8" },
-        { name: "viewport", content: "width=device-width, initial-scale=1" },
-        { title: defaultMetaTitle },
-        { name: "description", content: defaultMetaDescription },
-        { name: "color-scheme", content: "light only" },
-        { name: "robots", content: "noindex, nofollow" },
-
-        { property: "og:type", content: "website" },
-        { property: "og:locale", content: "pt_BR" },
-        { property: "og:site_name", content: STORE_CONFIG.name },
-        { property: "og:title", content: defaultOgTitle },
-        { property: "og:description", content: defaultMetaDescription },
-        { property: "og:url", content: storeUrl },
-        { property: "og:image", content: ogImageUrl },
-        { property: "og:image:secure_url", content: ogImageUrl },
-        { property: "og:image:type", content: "image/jpeg" },
-        { property: "og:image:width", content: "1200" },
-        { property: "og:image:height", content: "630" },
-        { property: "og:image:alt", content: defaultOgTitle },
-
-        { name: "twitter:card", content: "summary_large_image" },
-        { name: "twitter:title", content: defaultOgTitle },
-        { name: "twitter:description", content: defaultMetaDescription },
-        { name: "twitter:image", content: ogImageUrl },
-      ],
-      links: [
-        {
-          rel: "stylesheet",
-          href: appCss,
-        },
-        { rel: "icon", href: "/favicon.png", type: "image/png" },
-        { rel: "preconnect", href: "https://fonts.googleapis.com" },
-        { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-        {
-          rel: "stylesheet",
-          href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap",
-        },
-      ],
-    };
-  },
+  head: () => ({
+    meta: [
+      { charSet: "utf-8" },
+      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { title: STORE_CONFIG.name },
+      {
+        name: "description",
+        content:
+          STORE_CONFIG.hero?.subtitle ||
+          `Boutique online ${STORE_CONFIG.name} com curadoria exclusiva.`,
+      },
+      { name: "author", content: STORE_CONFIG.name },
+      { property: "og:title", content: STORE_CONFIG.name },
+      {
+        property: "og:description",
+        content:
+          STORE_CONFIG.hero?.subtitle ||
+          `Boutique online ${STORE_CONFIG.name} com curadoria exclusiva.`,
+      },
+      { property: "og:type", content: "website" },
+      { property: "og:locale", content: "pt_BR" },
+      { property: "og:image", content: "/og-image.jpg" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: "/og-image.jpg" },
+    ],
+    links: [
+      {
+        rel: "stylesheet",
+        href: appCss,
+      },
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap",
+      },
+      { rel: "icon", href: "/favicon.png", type: "image/png" },
+    ],
+  }),
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
@@ -159,17 +144,16 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
   useEffect(() => {
-    applyStoreTheme(STORE_CONFIG.theme, defaultMetaTitle);
-    if (!document.title.includes(STORE_CONFIG.name)) {
-      document.title = defaultMetaTitle;
-    }
+    applyStoreTheme(STORE_CONFIG.theme, STORE_CONFIG.name);
   }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
-      <Toaster position="bottom-center" richColors />
+      <AuthProvider>
+        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+        <Outlet />
+        <Toaster position="top-center" richColors />
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

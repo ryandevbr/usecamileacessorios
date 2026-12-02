@@ -3,7 +3,8 @@ import { ChevronDown, ChevronUp, Loader2, RotateCcw, Tag, Zap } from "lucide-rea
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ACTIVE_STORE_SLUG } from "@/config/store.config";
-import { money, type Product } from "@/data/catalog";
+import { money } from "@/data/admin-defaults";
+import type { Product } from "@/types";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { mergeOptionValues, optionLookupKey } from "@/services/catalogOptionsService";
 import { loadStore, saveStore } from "@/services/storeService";
@@ -129,7 +130,7 @@ export function BulkPromoPanel({
   const parsedDiscount = Number(discountInput.replace(",", "."));
   const isDiscountValid =
     Number.isFinite(parsedDiscount) && parsedDiscount >= 1 && parsedDiscount <= 90;
-  const effectiveDiscount = isDiscountValid ? Math.round(parsedDiscount) : 0;
+  const effectiveDiscount = isDiscountValid ? globalThis.Math.round(parsedDiscount) : 0;
 
   const trimmedMaxPrice = maxPriceInput.trim().replace(",", ".");
   const parsedMaxPrice = trimmedMaxPrice ? Number(trimmedMaxPrice) : null;

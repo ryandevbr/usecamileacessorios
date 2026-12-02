@@ -1,304 +1,46 @@
-import {
-  NICHE_CATALOG_DEFAULTS,
-  STORE_CONFIG,
-  getDefaultBannerAlt,
-  getMaterialLabel,
-  isFashionNiche,
-  isFootwearNiche,
-} from "@/config/store.config";
-import type {
-  AdminProfile,
-  Banner,
-  CartItem,
-  Coupon,
-  Product,
-  ProductCharacteristic,
-  PromoCtaType,
-  StoreAnnouncement,
-  StoreData,
-  StorePromotion,
-  StoreSettings,
-} from "@/types";
+import dress from "@/assets/dress.jpg";
+import set from "@/assets/set.jpg";
+import bag from "@/assets/bag.jpg";
+import earrings from "@/assets/earrings.jpg";
+import necklace from "@/assets/necklace.jpg";
+import sandal from "@/assets/sandal.jpg";
+import sneaker from "@/assets/sneaker.jpg";
+import blouse from "@/assets/blouse.jpg";
 
-export type {
-  AdminProfile,
-  Banner,
-  CartItem,
-  Coupon,
-  Product,
-  ProductCharacteristic,
-  PromoCtaType,
-  StoreAnnouncement,
-  StoreData,
-  StorePromotion,
-  StoreSettings,
-};
+export interface Product {
+  id: string;
+  name: string;
+  sku: string;
+  category: string;
+  material: string | null;
+  price: number;
+  sale_price: number | null;
+  is_on_sale: boolean;
+  sale_label: string | null;
+  listing_type: "sale" | "rental" | "both";
+  rental_price: number | null;
+  rental_period: string | null;
+  image_url: string;
+  images?: string[] | undefined;
+  description: string;
+  characteristics: string[];
+  sizes: string[];
+  active: boolean;
+  featured: boolean;
+  in_stock: boolean;
+}
 
-export const defaultPromotion: StorePromotion = {
-  promo_active: false,
-  promo_badge: "CAMPANHA ESPECIAL",
-  promo_title: "",
-  promo_description: "",
-  promo_highlight: "",
-  promo_cta_label: "Aproveitar promoção",
-  promo_cta_type: "vitrine",
-};
+const base = { sale_price: null, is_on_sale: false, sale_label: null, listing_type: "sale" as const, rental_price: null, rental_period: null, active: true, featured: false, in_stock: true };
 
-export const emptyStoreData: StoreData = {
-  products: [],
-  coupons: [],
-  banners: [],
-  announcement: { active: false, text: "", link: "#vitrine" },
-  promotion: { ...defaultPromotion },
-  profile: { name: "Administradora", email: "", avatar: "" },
-};
-
-const isModa = isFashionNiche();
-const isCalcados = isFootwearNiche();
-
-const names = isModa
-  ? [
-      "Vestido Midi Linho Natural",
-      "Conjunto Alfaiataria Essencial",
-      "Blusa Tricot Gola Alta",
-      "Calça Pantalona Viscolinho",
-      "Cropped Canelado Decote Reto",
-      "Saia Midi Crepe Fluido",
-      "Macacão Longo Alfaiataria",
-      "Vestido Curto Algodão Leve",
-      "Short Alfaiataria Cintura Alta",
-      "Conjunto Tricot Inverno",
-      "Biquíni Poliamida Texturizada",
-      "Camisa Linho Manga Longa",
-    ]
-  : isCalcados
-    ? [
-        "Sandália Salto Bloco Napa",
-        "Rasteira Tiras Finas Couro",
-        "Tênis Casual Branco Couro",
-        "Bota Cano Curto Camurça",
-        "Scarpin Clássico Verniz",
-        "Sapatilha Bico Fino Napa",
-        "Mule Minimalista Couro Sintético",
-        "Slide Confortável EVA",
-        "Sandália Anabela Camurça",
-        "Bota Coturno Couro",
-        "Tênis Knit Têxtil Malha",
-        "Tamanco Salto Geométrico Napa",
-      ]
-    : [
-        "Argola Dourada Essencial",
-        "Colar Coração em Prata",
-        "Colar Duplo Pérola",
-        "Anel Solitário em Prata",
-        "Pulseira Riviera Dourada",
-        "Argola Delicada em Prata",
-        "Colar Sol Dourado",
-        "Pulseira Coração em Prata",
-        "Brinco Pérola Clássica",
-        "Anel Abraço em Prata",
-        "Conjunto Pérola Dourado",
-        "Colar Estrela em Prata",
-      ];
-
-const categories = isModa
-  ? [
-      "Vestidos",
-      "Conjuntos",
-      "Tricot & Inverno",
-      "Calças",
-      "Blusas & Croppeds",
-      "Shorts & Saias",
-      "Macaquinhos & Macacões",
-      "Vestidos",
-      "Shorts & Saias",
-      "Tricot & Inverno",
-      "Moda Praia",
-      "Blusas & Croppeds",
-    ]
-  : isCalcados
-    ? [
-        "Sandálias",
-        "Rasteiras",
-        "Tênis",
-        "Botas",
-        "Scarpins",
-        "Sapatilhas",
-        "Mules & Tamancos",
-        "Chinelos & Slides",
-        "Sandálias",
-        "Botas",
-        "Tênis",
-        "Mules & Tamancos",
-      ]
-    : [
-        "Brincos",
-        "Colares",
-        "Colares",
-        "Anéis",
-        "Pulseiras",
-        "Brincos",
-        "Colares",
-        "Pulseiras",
-        "Brincos",
-        "Anéis",
-        "Conjuntos",
-        "Colares",
-      ];
-
-const modaMaterials = [
-  "Linho",
-  "Alfaiataria",
-  "Tricot",
-  "Viscolinho",
-  "Canelado",
-  "Crepe",
-  "Alfaiataria",
-  "Algodão",
-  "Alfaiataria",
-  "Tricot",
-  "Poliamida",
-  "Linho",
+export const PRODUCTS: Product[] = [
+  { ...base, id: "vestido-linho-areia", name: "Vestido Midi Linho Areia", sku: "RB-VES-001", category: "Vestidos", material: "Linho", price: 289.9, sale_price: 229.9, is_on_sale: true, sale_label: "Promoção", featured: true, image_url: dress, description: "Vestido midi em linho puro com caimento fluido, alças finas e fenda lateral discreta. Ideal para dias quentes e eventos ao ar livre.", characteristics: ["100% linho", "Forro em viscose", "Fenda lateral", "Lavar à mão"], sizes: ["P", "M", "G"] },
+  { ...base, id: "conjunto-tricot-caramelo", name: "Conjunto Tricô Caramelo", sku: "RB-CON-002", category: "Conjuntos", material: "Tricô", price: 349.9, featured: true, image_url: set, description: "Conjunto de cardigã e saia midi em tricô macio, tons caramelo. Elegância confortável do dia à noite.", characteristics: ["Cardigã com botões", "Saia com cós elástico", "Fio de algodão"], sizes: ["P", "M", "G"] },
+  { ...base, id: "blusa-cetim-marfim", name: "Blusa Cetim Marfim", sku: "RB-BLU-003", category: "Blusas", material: "Cetim", price: 159.9, image_url: blouse, description: "Blusa em cetim acetinado com gola padre e mangas amplas. Combina com alfaiataria e jeans.", characteristics: ["Toque acetinado", "Botões forrados", "Modelagem soltinha"], sizes: ["P", "M", "G"] },
+  { ...base, id: "bolsa-couro-caramelo", name: "Bolsa Estruturada Couro", sku: "RB-BOL-004", category: "Bolsas", material: "Couro", price: 399.9, featured: true, image_url: bag, description: "Bolsa estruturada em couro legítimo com alça de mão e alça transversal removível.", characteristics: ["Couro legítimo", "Forro interno", "Alça removível", "Fecho magnético"], sizes: ["Único"] },
+  { ...base, id: "argola-prata-925", name: "Argola Prata 925 Clássica", sku: "RB-BRI-005", category: "Brincos", material: "Prata 925", price: 129.9, sale_price: 99.9, is_on_sale: true, sale_label: "Promoção", image_url: earrings, description: "Argolas médias em prata 925 legítima, polidas à mão. Antialérgicas e atemporais.", characteristics: ["Prata 925 certificada", "Antialérgico", "Acompanha certificado", "Diâmetro 3cm"], sizes: ["Único"] },
+  { ...base, id: "colar-ponto-luz", name: "Colar Ponto de Luz Dourado", sku: "RB-COL-006", category: "Colares", material: "Semijoia", price: 89.9, featured: true, image_url: necklace, description: "Colar delicado com pingente ponto de luz, banhado a ouro 18k com 10 milésimos.", characteristics: ["Banho ouro 18k", "Corrente 45cm", "Zircônia cristal", "Garantia 1 ano"], sizes: ["Único"] },
+  { ...base, id: "sandalia-tiras-couro", name: "Sandália Rasteira Tiras", sku: "RB-SAN-007", category: "Sandálias", material: "Couro", price: 189.9, image_url: sandal, description: "Rasteira em couro com tiras finas e fivela ajustável. Conforto e elegância minimalista.", characteristics: ["Couro natural", "Palmilha acolchoada", "Solado antiderrapante"], sizes: ["35", "36", "37", "38", "39"] },
+  { ...base, id: "tenis-branco-caramelo", name: "Tênis Couro Branco & Caramelo", sku: "RB-TEN-008", category: "Tênis", material: "Couro", price: 279.9, sale_price: 239.9, is_on_sale: true, sale_label: "Promoção", featured: true, image_url: sneaker, description: "Tênis casual em couro branco com detalhes caramelo. O par perfeito para o dia a dia.", characteristics: ["Couro", "Palmilha em látex", "Cadarço encerado"], sizes: ["35", "36", "37", "38", "39"] },
+  { ...base, id: "vestido-linho-festa", name: "Vestido Linho Longo (Aluguel)", sku: "RB-VES-009", category: "Vestidos", material: "Linho", price: 489.9, listing_type: "rental", rental_price: 149.9, rental_period: "por 3 dias", image_url: dress, description: "Versão longa do nosso vestido de linho, disponível para aluguel em eventos especiais.", characteristics: ["Comprimento longo", "Ajuste incluso", "Higienização inclusa"], sizes: ["P", "M", "G"] },
+  { ...base, id: "argola-prata-mini", name: "Mini Argola Prata 925", sku: "RB-BRI-010", category: "Brincos", material: "Prata 925", price: 79.9, in_stock: false, image_url: earrings, description: "Mini argolas em prata 925 para uso diário ou segundo furo.", characteristics: ["Prata 925", "Antialérgico", "Diâmetro 1,2cm"], sizes: ["Único"] },
 ];
-
-const calcadosMaterials = [
-  "Napa",
-  "Couro",
-  "Couro",
-  "Camurça",
-  "Verniz",
-  "Napa",
-  "Couro Sintético",
-  "Borracha / EVA",
-  "Camurça",
-  "Couro",
-  "Têxtil / Malha",
-  "Napa",
-];
-
-const prices = [69.9, 89.9, 119.9, 99.9, 149.9, 59.9, 79.9, 89.9, 39.9, 69.9, 189.9, 99.9];
-
-const defaultBannerAlt = getDefaultBannerAlt();
-const materialLabel = getMaterialLabel();
-
-export const initialData: StoreData = {
-  products: names.map((name, i) => {
-    const itemMaterial = isModa
-      ? (modaMaterials[i] ?? "Alfaiataria")
-      : isCalcados
-        ? (calcadosMaterials[i] ?? "Couro")
-        : [1, 3, 5, 7, 9, 11].includes(i)
-          ? "Prata 925"
-          : "Semijoia";
-
-    return {
-      id: `item-${i + 1}`,
-      name,
-      sku: `SKU${String(i + 1).padStart(3, "0")}`,
-      category:
-        categories[i] ?? NICHE_CATALOG_DEFAULTS[STORE_CONFIG.niche].categories[0] ?? "Conjuntos",
-      material: itemMaterial,
-      price: prices[i] ?? 69.9,
-      sale_price: Number(((prices[i] ?? 69.9) * 0.8).toFixed(2)),
-      is_on_sale: [0, 4, 10].includes(i),
-      sale_label: "",
-      image_url: "/logo.png",
-      description: isModa
-        ? "Peça de modelagem elegante e caimento impecável, pensada para acompanhar sua rotina com conforto e sofisticação em diversas ocasiões."
-        : isCalcados
-          ? "Calçado confortável com acabamento cuidadoso, ideal para acompanhar o seu dia com estilo, leveza e estabilidade."
-          : "Um toque de delicadeza para acompanhar seus melhores momentos. Uma peça selecionada com carinho, perfeita para compor looks e presentear alguém especial.",
-      active: true,
-      featured: i < 4,
-      in_stock: i !== 9,
-      sizes: isModa
-        ? i === 10
-          ? ["Tamanho Único"]
-          : ["P", "M", "G"]
-        : isCalcados
-          ? ["35", "36", "37", "38"]
-          : [],
-      characteristics: isModa
-        ? [
-            { attribute: materialLabel, value: itemMaterial },
-            { attribute: "Caimento", value: "Confortável e estruturado" },
-            { attribute: "Ocasião", value: "Dia a dia e eventos" },
-          ]
-        : isCalcados
-          ? [
-              { attribute: materialLabel, value: itemMaterial },
-              { attribute: "Palmilha", value: "Macia e anatômica" },
-              { attribute: "Ocasião", value: "Dia a dia e eventos" },
-            ]
-          : [
-              {
-                attribute: materialLabel,
-                value: [1, 3, 5, 7, 9, 11].includes(i) ? "Prata 925" : "Banho de ouro 18k",
-              },
-              { attribute: "Acabamento", value: "Polido" },
-              { attribute: "Detalhes", value: "Design delicado" },
-            ],
-    };
-  }),
-  coupons: [
-    {
-      id: "first",
-      code: "PRIMEIRACOMPRA",
-      type: "percent",
-      value: 10,
-      min_order_value: 0,
-      expires_at: "",
-      active: true,
-      allow_on_sale: false,
-    },
-    {
-      id: "fixed",
-      code: "BEMVINDA15",
-      type: "fixed",
-      value: 15,
-      min_order_value: 120,
-      expires_at: "",
-      active: true,
-      allow_on_sale: true,
-    },
-  ],
-  banners: [
-    {
-      id: "b1",
-      image_url: "/logo.png",
-      alt: defaultBannerAlt,
-      active: true,
-      filter: "",
-    },
-    {
-      id: "b2",
-      image_url: "/logo.png",
-      alt: defaultBannerAlt,
-      active: true,
-      filter: isModa ? "Vestidos" : isCalcados ? "Sandálias" : "Semijoias",
-    },
-    {
-      id: "b3",
-      image_url: "/logo.png",
-      alt: defaultBannerAlt,
-      active: true,
-      filter: isModa ? "Conjuntos" : isCalcados ? "Tênis" : "Prata 925",
-    },
-  ],
-  announcement: {
-    active: true,
-    text: STORE_CONFIG.defaultAnnouncement,
-    link: "#vitrine",
-  },
-  promotion: { ...defaultPromotion },
-  profile: { name: "Administradora", email: "", avatar: "" },
-};
-
-export const DEFAULT_CATEGORIES = NICHE_CATALOG_DEFAULTS[STORE_CONFIG.niche].categories;
-export const DEFAULT_MATERIALS = NICHE_CATALOG_DEFAULTS[STORE_CONFIG.niche].materials;
-export const categoriesList: string[] = [...DEFAULT_CATEGORIES];
-export const materialsList: string[] = [...DEFAULT_MATERIALS];
-
-export const money = (n: number) =>
-  n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-export const priceOf = (p: Product) => (p.is_on_sale ? p.sale_price : p.price);

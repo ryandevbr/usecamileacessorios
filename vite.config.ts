@@ -1,10 +1,10 @@
 import { fileURLToPath, URL } from "node:url";
-import { defineConfig, loadEnv } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
-import tsConfigPaths from "vite-tsconfig-paths";
 import { nitro } from "nitro/vite";
+import { defineConfig, loadEnv } from "vite";
+import tsConfigPaths from "vite-tsconfig-paths";
 
 const INITIAL_SHELL_ENV_KEYS = new Set(Object.keys(process.env));
 
@@ -20,7 +20,6 @@ export default defineConfig(({ command, mode, isPreview }) => {
 
   return {
     server: {
-      host: "::",
       port: 8080,
     },
     resolve: {
@@ -36,21 +35,10 @@ export default defineConfig(({ command, mode, isPreview }) => {
         "@tanstack/query-core",
       ],
     },
-    optimizeDeps: {
-      include: [
-        "react",
-        "react-dom",
-        "react-dom/client",
-        "react/jsx-runtime",
-        "react/jsx-dev-runtime",
-      ],
-    },
     plugins: [
       tailwindcss(),
       tsConfigPaths({ projects: ["./tsconfig.json"] }),
-      tanstackStart({
-        server: { entry: "server" },
-      }),
+      tanstackStart(),
       ...(command === "build" || isPreview ? [nitro()] : []),
       viteReact(),
     ],

@@ -1,12 +1,28 @@
-export type StoreNiche = "acessorios" | "moda" | "calcados";
+import hero1 from "@/assets/hero1.jpg";
+import hero2 from "@/assets/hero2.jpg";
+
+export type StoreNiche = "moda" | "calcados" | "acessorios";
 
 export interface PhysicalStoreConfig {
   active: boolean;
   title: string;
   address: string;
   cityState: string;
-  mapsQuery: string;
+  hours?: string | undefined;
+  mapsQuery?: string | undefined;
+  mapsUrl?: string | undefined;
+  hasPhysicalStore?: boolean | undefined;
 }
+
+export const DEFAULT_PHYSICAL_STORE: PhysicalStoreConfig = {
+  active: false,
+  title: "",
+  address: "",
+  cityState: "",
+  hours: "",
+  mapsQuery: "",
+  mapsUrl: "",
+};
 
 export interface StoreThemeConfig {
   primary: string;
@@ -19,18 +35,19 @@ export interface StoreThemeConfig {
 }
 
 export interface StoreHeroConfig {
+  images?: string[] | undefined;
   badge: string;
   title: string;
   subtitle: string;
 }
 
 export interface StoreConfig {
-  /** Identificador único da loja em minúsculas sem espaços (ex.: "patricia-hermogenes-modas") */
   slug: string;
-  /** URL pública oficial da vitrine (ex.: "https://sualoja.com.br" ou "https://sualoja.vercel.app") */
-  siteUrl?: string;
+  siteUrl?: string | undefined;
   name: string;
   niche: StoreNiche;
+  enableAiDemoPricing?: boolean | undefined;
+  enable_rental?: boolean | undefined;
   whatsapp: string;
   whatsappDisplay: string;
   instagramHandle: string;
@@ -38,18 +55,12 @@ export interface StoreConfig {
   physicalStore?: PhysicalStoreConfig | undefined;
   theme: StoreThemeConfig;
   hero: StoreHeroConfig;
-  defaultAnnouncement: string;
-  tagline?: string;
-  aboutTitle?: string;
-  aboutText?: string;
-  enableAiDemoPricing: boolean;
+  defaultAnnouncement?: string | undefined;
+  coupons?: Record<string, number> | undefined;
+  giftThreshold?: number | undefined;
+  giftLabel?: string | undefined;
 }
 
-/**
- * Configuração central White-Label da loja.
- * Altere apenas este arquivo para adaptar slug, nome, nicho ("moda", "calcados" ou "acessorios"),
- * contatos, loja física, paleta de cores e textos principais.
- */
 export const STORE_CONFIG = {
   slug: import.meta.env.VITE_STORE_SLUG || "usecamileacessorios",
   siteUrl: "https://usecamileacessorios.vercel.app",
@@ -62,11 +73,12 @@ export const STORE_CONFIG = {
   instagramUrl: "",
   physicalStore: {
     active: false,
-    title: "Visite nossa loja física",
+    title: "",
     address: "",
     cityState: "",
     hours: "",
     mapsQuery: "",
+    mapsUrl: "",
   },
   theme: {
     primary: "#8B6239",
@@ -85,7 +97,58 @@ export const STORE_CONFIG = {
   defaultAnnouncement: "",
 };
 
-export const ACTIVE_STORE_SLUG = STORE_CONFIG.slug.trim().toLowerCase() || "loja-modelo";
+const safeConfig = (): Partial<StoreConfig> => STORE_CONFIG as Partial<StoreConfig>;
+
+export const ACTIVE_STORE_SLUG =
+  String(safeConfig().slug ?? "").trim().toLowerCase() || "ryan-boutique";
+
+export function getHeroImages(): string[] {
+  const imgs = safeConfig().hero?.images;
+  return Array.isArray(imgs)
+    ? imgs.filter((item): item is string => typeof item === "string" && item.trim() !== "")
+    : [];
+}
+
+export function getStoreCoupons(): Record<string, number> {
+  const raw = safeConfig().coupons;
+  return raw && typeof raw === "object" ? raw : { PRIMEIRACOMPRA: 10 };
+}
+
+export function getGiftThreshold(): number {
+  const val = Number(safeConfig().giftThreshold);
+  return Number.isFinite(val) && val > 0 ? val : 250;
+}
+
+export function getGiftLabel(): string {
+  const label = String(safeConfig().giftLabel ?? "").trim();
+  return label || "Brinde especial";
+}
+
+export function getDefaultAnnouncement(): string {
+  return String(safeConfig().defaultAnnouncement ?? "").trim();
+}
+
+export function getStoreEnableRental(): boolean {
+  return Boolean(safeConfig().enable_rental ?? false);
+}
+
+export function getPhysicalStore(
+  config: Partial<StoreConfig> = safeConfig(),
+): PhysicalStoreConfig {
+  const raw = config?.physicalStore;
+  const safeRaw: Partial<PhysicalStoreConfig> = raw && typeof raw === "object" ? raw : {};
+  return {
+    ...DEFAULT_PHYSICAL_STORE,
+    ...safeRaw,
+    active: Boolean(safeRaw.active),
+    title: String(safeRaw.title ?? ""),
+    address: String(safeRaw.address ?? ""),
+    cityState: String(safeRaw.cityState ?? ""),
+    hours: String(safeRaw.hours ?? ""),
+    mapsQuery: String(safeRaw.mapsQuery ?? ""),
+    mapsUrl: String(safeRaw.mapsUrl ?? ""),
+  };
+}
 
 export const QUICK_SIZES = [
   "PP",
@@ -216,119 +279,18 @@ export function getMaterialLabelPlural(
   return niche === "moda" ? "Tecidos" : "Materiais";
 }
 
-export function getWhatsappUrl(
-  message?: string,
-  whatsappNumber: string = STORE_CONFIG.whatsapp,
-): string {
-  const digits = whatsappNumber.replace(/\D/g, "");
-  const base = `https://wa.me/${digits}`;
-  return message ? `${base}?text=${encodeURIComponent(message)}` : base;
-}
-
-export function hasActivePhysicalStore(config: StoreConfig = STORE_CONFIG): boolean {
-  return Boolean(config.physicalStore?.active);
-}
-
-export function getPhysicalStoreMapsUrl(store: PhysicalStoreConfig): string {
-  const query = store.mapsQuery.trim() || `${store.address}, ${store.cityState}`;
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
-}
-
 export function getDefaultBannerAlt(storeName: string = STORE_CONFIG.name): string {
   return `Banner ${storeName}`;
 }
 
-export function normalizePublicUrl(rawUrl: string | undefined | null): string {
-  const trimmed = String(rawUrl ?? "").trim().replace(/\/+$/, "");
-  if (!trimmed) return "";
-  if (/^https?:\/\//i.test(trimmed)) {
-    return trimmed.replace(/^http:\/\//i, "https://");
-  }
-  return `https://${trimmed}`;
-}
-
-export function getStorePublicUrl(config: StoreConfig = STORE_CONFIG): string {
-  const configured = normalizePublicUrl(config.siteUrl);
-  if (configured) return configured;
-
-  const viteSiteUrl = normalizePublicUrl(
-    (import.meta.env as Record<string, string | undefined>)["VITE_SITE_URL"],
-  );
-  if (viteSiteUrl) return viteSiteUrl;
-
-  if (typeof process !== "undefined" && process.env) {
-    const vercelProd = normalizePublicUrl(process.env["VERCEL_PROJECT_PRODUCTION_URL"]);
-    if (vercelProd) return vercelProd;
-    const vercelUrl = normalizePublicUrl(process.env["VERCEL_URL"]);
-    if (vercelUrl) return vercelUrl;
-  }
-
-  if (typeof window !== "undefined" && /^https?:\/\//i.test(window.location.origin)) {
-    return window.location.origin.replace(/\/+$/, "");
-  }
-
-  const slug = config.slug.trim().toLowerCase() || ACTIVE_STORE_SLUG;
-  return `https://${slug}.vercel.app`;
-}
-
-export function getStoreOgImageUrl(config: StoreConfig = STORE_CONFIG): string {
-  return `${getStorePublicUrl(config)}/og-image.jpg`;
-}
-
-export function getStoreMetaDescription(config: StoreConfig = STORE_CONFIG): string {
-  return (
-    config.hero.subtitle.trim() ||
-    config.tagline?.trim() ||
-    `Catálogo oficial da ${config.name}.`
-  );
-}
-
-export function getStoreThemeVariables(theme: StoreThemeConfig): Record<string, string> {
-  return {
-    "--primary": theme.primary,
-    "--primary-hover": theme.primaryHover,
-    "--secondary": theme.secondary,
-    "--accent": theme.secondary,
-    "--background": theme.background,
-    "--card": theme.background,
-    "--popover": theme.background,
-    "--surface": theme.surface,
-    "--muted": theme.surface,
-    "--foreground": theme.foreground,
-    "--card-foreground": theme.foreground,
-    "--popover-foreground": theme.foreground,
-    "--secondary-foreground": theme.foreground,
-    "--accent-foreground": theme.foreground,
-    "--muted-foreground": theme.mutedForeground,
-    "--ring": theme.primary,
-  };
-}
-
-export function buildRootThemeCss(theme: StoreThemeConfig = STORE_CONFIG.theme): string {
-  const entries = Object.entries(getStoreThemeVariables(theme))
-    .map(([key, value]) => `${key}:${value};`)
-    .join("");
-  return `:root{${entries}}`;
-}
-
-export function applyStoreTheme(
-  theme: StoreThemeConfig = STORE_CONFIG.theme,
-  storeName: string = STORE_CONFIG.name,
-): void {
-  if (typeof document === "undefined") return;
-  const root = document.documentElement;
-  for (const [variable, value] of Object.entries(getStoreThemeVariables(theme))) {
-    root.style.setProperty(variable, value);
-  }
-  if (!document.title.trim()) {
-    document.title = storeName;
-  }
-}
-
-export function toggleQuickSize(currentSizes: string[], size: string): string[] {
-  const exists = currentSizes.includes(size);
-  const next = exists ? currentSizes.filter((item) => item !== size) : [...currentSizes, size];
-  const canonical = [...QUICK_SIZES, ...SHOE_SIZES.filter((s) => !(QUICK_SIZES as readonly string[]).includes(s))];
+export function toggleQuickSize(currentSizes: string[] | null | undefined, size: string): string[] {
+  const safeCurrent = Array.isArray(currentSizes) ? currentSizes : [];
+  const exists = safeCurrent.includes(size);
+  const next = exists ? safeCurrent.filter((item) => item !== size) : [...safeCurrent, size];
+  const canonical = [
+    ...QUICK_SIZES,
+    ...SHOE_SIZES.filter((s) => !(QUICK_SIZES as readonly string[]).includes(s)),
+  ];
   const orderIndex = new Map<string, number>(canonical.map((label, index) => [label, index]));
   return [...next].sort((a, b) => {
     const idxA = orderIndex.get(a);
@@ -338,4 +300,24 @@ export function toggleQuickSize(currentSizes: string[], size: string): string[] 
     if (idxB !== undefined) return 1;
     return a.localeCompare(b, "pt-BR");
   });
+}
+
+export function getWhatsappUrl(message?: string): string {
+  const digits = String(safeConfig().whatsapp ?? "").replace(/\D/g, "");
+  const base = `https://wa.me/${digits}`;
+  return message ? `${base}?text=${encodeURIComponent(message)}` : base;
+}
+
+export function hasActivePhysicalStore(
+  config: Partial<StoreConfig> = safeConfig(),
+): boolean {
+  return Boolean(config?.physicalStore?.active);
+}
+
+export function getPhysicalStoreMapsUrl(store: PhysicalStoreConfig): string {
+  const directUrl = (store.mapsUrl || "").trim();
+  if (/^https?:\/\//i.test(directUrl)) return directUrl;
+  const query = store.mapsQuery.trim() || [store.address, store.cityState].filter(Boolean).join(", ");
+  if (/^https?:\/\//i.test(query)) return query;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
