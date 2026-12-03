@@ -82,11 +82,11 @@ export const STORE_CONFIG = {
   theme: {
     primary: "#E9DDE9",
     primaryHover: "#bfb5bf",
-    secondary: "#BE185D",
-    background: "#FFF9FB",
-    surface: "#FCE7F3",
-    foreground: "#3B0D22",
-    mutedForeground: "#80606E",
+    secondary: "#E0A3C6",
+    background: "#FFF5F8",
+    surface: "#E0A3C6",
+    foreground: "#2C0215",
+    mutedForeground: "#765764",
   },
   hero: {
     badge: "",
