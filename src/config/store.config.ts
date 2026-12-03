@@ -80,9 +80,9 @@ export const STORE_CONFIG = {
     mapsUrl: "",
   },
   theme: {
-    primary: "#BE185D",
-    primaryHover: "#9b134c",
-    secondary: "#FBCFE8",
+    primary: "#E9DDE9",
+    primaryHover: "#bfb5bf",
+    secondary: "#BE185D",
     background: "#FFF9FB",
     surface: "#FCE7F3",
     foreground: "#3B0D22",
