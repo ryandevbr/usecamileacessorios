@@ -1,122 +1,144 @@
 import { useEffect, useState } from "react";
-import { useRouterState } from "@tanstack/react-router";
-import { STORE_CONFIG } from "@/config/store.config";
-
-const SPLASH_VISIBLE_MS = 1400;
-const SPLASH_FADEOUT_MS = 400;
 
 export function SplashScreen() {
-  const routerPathname = useRouterState({
-    select: (state) => state.location.pathname,
-  });
+  const isAdmin =
+    typeof window !== "undefined" &&
+    window.location.pathname.startsWith("/admin");
 
-  const isDisabled = STORE_CONFIG.splashScreen?.enabled === false;
-  const isAdminRoute =
-    routerPathname.startsWith("/admin") ||
-    (typeof window !== "undefined" && window.location.pathname.startsWith("/admin"));
-
-  const [entered, setEntered] = useState(false);
-  const [exiting, setExiting] = useState(false);
-  const [mounted, setMounted] = useState(() => !isDisabled && !isAdminRoute);
-  const [logoFailed, setLogoFailed] = useState(false);
-
-  const styleVariant = STORE_CONFIG.splashScreen?.style ?? "fade";
+  const [phase, setPhase] = useState<"intro" | "laser" | "split" | "done">(
+    isAdmin ? "done" : "intro"
+  );
 
   useEffect(() => {
-    if (isDisabled || isAdminRoute || !mounted) {
-      setMounted(false);
-      return;
-    }
+    if (isAdmin) return;
 
-    const previousOverflow = document.body.style.overflow;
+    const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
-    const enterFrame = window.requestAnimationFrame(() => {
-      setEntered(true);
-    });
-
-    const exitTimer = window.setTimeout(() => {
-      setExiting(true);
-      document.body.style.overflow = previousOverflow;
-    }, SPLASH_VISIBLE_MS);
-
-    const unmountTimer = window.setTimeout(() => {
-      setMounted(false);
-    }, SPLASH_VISIBLE_MS + SPLASH_FADEOUT_MS);
+    // 1. Entrada suave da marca (0ms -> 550ms)
+    const tLaser = setTimeout(() => setPhase("laser"), 550);
+    // 2. Feixe pink risca o traço fino (550ms -> 1150ms)
+    const tSplit = setTimeout(() => setPhase("split"), 1150);
+    // 3. Duas metades deslizam abrindo a vitrine (1150ms -> 2050ms)
+    const tDone = setTimeout(() => {
+      setPhase("done");
+      document.body.style.overflow = prevOverflow;
+    }, 2050);
 
     return () => {
-      window.cancelAnimationFrame(enterFrame);
-      window.clearTimeout(exitTimer);
-      window.clearTimeout(unmountTimer);
-      document.body.style.overflow = previousOverflow;
+      clearTimeout(tLaser);
+      clearTimeout(tSplit);
+      clearTimeout(tDone);
+      document.body.style.overflow = prevOverflow;
     };
-  }, [isDisabled, isAdminRoute, mounted]);
+  }, [isAdmin]);
 
-  if (isDisabled || isAdminRoute || !mounted) {
-    return null;
-  }
+  if (phase === "done") return null;
+
+  const isLaserOrSplit = phase === "laser" || phase === "split";
+  const isSplitting = phase === "split";
 
   return (
     <div
-      role="status"
-      aria-label={`Carregando ${STORE_CONFIG.name}`}
-      className={[
-        "fixed inset-0 z-9999 bg-background flex flex-col items-center justify-center transition-opacity duration-400 ease-out",
-        exiting ? "opacity-0 pointer-events-none" : "opacity-100",
-      ].join(" ")}
+      aria-hidden="true"
+      className="fixed inset-0 z-[9999] pointer-events-none overflow-hidden select-none"
     >
-      {styleVariant === "split" && (
-        <>
-          <div
-            aria-hidden="true"
-            className={[
-              "pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-background transition-transform duration-400 ease-in-out",
-              exiting ? "-translate-y-full" : "translate-y-0",
-            ].join(" ")}
-          />
-          <div
-            aria-hidden="true"
-            className={[
-              "pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-background transition-transform duration-400 ease-in-out",
-              exiting ? "translate-y-full" : "translate-y-0",
-            ].join(" ")}
-          />
-        </>
-      )}
-
-      <div className="relative flex flex-col items-center justify-center px-6">
+      {/* ================= PAINEL SUPERIOR (Sobe ao abrir) ================= */}
+      <div
+        style={{
+          transform: isSplitting ? "translateY(-100%)" : "translateY(0%)",
+          transition: "transform 850ms cubic-bezier(0.76, 0, 0.24, 1)",
+        }}
+        className="absolute top-0 left-0 right-0 h-1/2 bg-[#050505] flex flex-col items-center justify-end pb-4 sm:pb-5 overflow-hidden"
+      >
         <div
-          aria-hidden="true"
-          className="pointer-events-none absolute h-36 w-56 rounded-full bg-primary/15 blur-3xl"
+          className={`flex flex-col items-end transition-all duration-500 ease-out ${
+            phase === "intro" ? "opacity-100 scale-100" : "opacity-100 scale-100"
+          }`}
+        >
+          {/* Símbolo quadrado deslocado à direita, fiel à logo */}
+          <div className="mb-2 sm:mb-3 mr-1 sm:mr-2 transition-all duration-700">
+            <svg
+              viewBox="0 0 100 100"
+              className="w-16 h-16 sm:w-20 sm:h-20 overflow-visible"
+              fill="none"
+            >
+              {/* Moldura com cantos opostos arredondados */}
+              <path
+                d="M 16 14 H 58 Q 86 14 86 42 V 84 H 44 Q 16 84 16 56 Z"
+                stroke="#D91A80"
+                strokeWidth="1.6"
+                className="transition-opacity duration-500"
+              />
+              {/* Estrela superior esquerda */}
+              <path
+                d="M 16 2 C 16 10 10 14 2 14 C 10 14 16 18 16 26 C 16 18 22 14 30 14 C 22 14 16 10 16 2 Z"
+                fill="#E61E8C"
+                style={{
+                  filter: "drop-shadow(0 0 6px rgba(230, 30, 140, 0.85))",
+                }}
+              />
+              {/* Estrela inferior direita */}
+              <path
+                d="M 86 72 C 86 80 80 84 72 84 C 80 84 86 88 86 96 C 86 88 92 84 100 84 C 92 84 86 80 86 72 Z"
+                fill="#E61E8C"
+                style={{
+                  filter: "drop-shadow(0 0 6px rgba(230, 30, 140, 0.85))",
+                }}
+              />
+            </svg>
+          </div>
+
+          {/* Escrita USE CAMILE */}
+          <h1
+            style={{
+              fontFamily: "'Cormorant Garamond', 'Playfair Display', Georgia, serif",
+            }}
+            className="text-[2.1rem] sm:text-5xl md:text-6xl font-normal tracking-[0.14em] text-[#B8A498] leading-none px-4"
+          >
+            USE CAMILE
+          </h1>
+        </div>
+
+        {/* Metade superior do feixe fino na base do painel superior */}
+        <div
+          style={{
+            transform: isLaserOrSplit ? "scaleX(1)" : "scaleX(0)",
+            transition: "transform 520ms cubic-bezier(0.22, 1, 0.36, 1)",
+          }}
+          className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[260px] sm:w-[440px] h-[1.5px] origin-left bg-gradient-to-r from-transparent via-[#E61E8C] to-transparent shadow-[0_0_10px_1px_rgba(230,30,140,0.85)]"
+        />
+      </div>
+
+      {/* ================= PAINEL INFERIOR (Desce ao abrir) ================= */}
+      <div
+        style={{
+          transform: isSplitting ? "translateY(100%)" : "translateY(0%)",
+          transition: "transform 850ms cubic-bezier(0.76, 0, 0.24, 1)",
+        }}
+        className="absolute bottom-0 left-0 right-0 h-1/2 bg-[#050505] flex flex-col items-center justify-start pt-4 sm:pt-5 overflow-hidden"
+      >
+        {/* Metade inferior do feixe fino no topo do painel inferior */}
+        <div
+          style={{
+            transform: isLaserOrSplit ? "scaleX(1)" : "scaleX(0)",
+            transition: "transform 520ms cubic-bezier(0.22, 1, 0.36, 1)",
+          }}
+          className="absolute top-0 left-1/2 -translate-x-1/2 w-[260px] sm:w-[440px] h-[1.5px] origin-left bg-gradient-to-r from-transparent via-[#E61E8C] to-transparent shadow-[0_0_10px_1px_rgba(230,30,140,0.85)]"
         />
 
-        <div
-          className={[
-            "relative flex items-center justify-center transition-all duration-500 ease-out motion-safe:animate-[splash-logo-in_0.5s_ease-out_forwards]",
-            entered ? "opacity-100 scale-100" : "opacity-0 scale-95",
-          ].join(" ")}
+        {/* Subtítulo ACESSÓRIOS */}
+        <p
+          style={{
+            fontFamily: "'Montserrat', 'Inter', sans-serif",
+          }}
+          className="text-xs sm:text-base font-light tracking-[0.32em] text-[#B8A498] uppercase pl-[0.32em]"
         >
-          {!logoFailed ? (
-            <img
-              src="/logo.png"
-              alt={STORE_CONFIG.name}
-              onError={() => setLogoFailed(true)}
-              className="h-24 sm:h-28 w-auto max-w-60 object-contain"
-            />
-          ) : (
-            <span className="font-display text-3xl sm:text-4xl font-medium tracking-tight text-foreground text-center">
-              {STORE_CONFIG.name}
-            </span>
-          )}
-        </div>
-
-        <div
-          aria-hidden="true"
-          className="relative mt-6 h-0.5 w-32 sm:w-40 overflow-hidden rounded-full bg-primary/15"
-        >
-          <div className="h-full w-full origin-left bg-primary animate-[splash-progress_1.4s_cubic-bezier(0.22,1,0.36,1)_forwards]" />
-        </div>
+          ACESSÓRIOS
+        </p>
       </div>
     </div>
   );
 }
+
+export default SplashScreen;
